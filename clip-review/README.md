@@ -1,0 +1,46 @@
+# Clip review: fix transcripts and descriptions next to the video
+
+Two columns: on the left the Whisper transcript (or the vision description and shot list), on the right the video.
+Click a line and the video jumps there; play the video and the current line lights up. Saving writes the
+corrected files back into the project, so captions are built from the fixed `.srt`.
+
+## Install
+Nothing new. It uses plain Python (already installed for the clip sorter). Copy **both** files into the same folder,
+next to `clip_sorter.py`:
+
+- `review.py`
+- `review.html`
+
+## Run
+| | macOS | Windows |
+|---|---|---|
+| All projects (staging + Drive, read from `~/.clip_sorter.json`) | `python3 ~/clip-sorter/review.py` | `py %USERPROFILE%\clip-sorter\review.py` |
+| One project | `python3 ~/clip-sorter/review.py "<project folder>"` | `py %USERPROFILE%\clip-sorter\review.py "<project folder>"` |
+
+The browser opens at http://127.0.0.1:8765. Only this computer can reach it. Stop it with Ctrl+C.
+
+## Using it
+- **Transcripción** tab: one row per subtitle. Click the time or the text to seek. Edit the text directly.
+  - `[ inicio` / `fin ]`: set the start or end of the line to where the video is now (Alt+[ / Alt+]).
+  - `✂ dividir`: put the video where the cut should be and the text cursor where the words split (Alt+S).
+  - `⤓ unir`, `✕ borrar`, `▶ escuchar` (plays only that line, Alt+Enter). "Repetir segmento" loops it.
+- **Descripción y planos** tab: edit the summary and each shot caption; `⌖ tiempo = vídeo` moves a shot to the current frame.
+- Esc plays and pauses even while typing. Alt+↑/↓ moves between lines. Ctrl/Cmd+S saves. Speed 0.5x helps with fast speech.
+- Tick **Transcripción revisada** / **Descripción revisada** when a clip is done. The project menu shows how many clips are fully reviewed.
+
+## What it writes
+| File | Change |
+|---|---|
+| `Transcription/<clip>.srt` | Your text; timings untouched unless you move them (millisecond precision) |
+| `Transcription/<clip>.txt` | Rebuilt from the SRT |
+| `Descriptions/<clip>.vision.json` | Summary and shots; the embedding used for matching is kept |
+| `Descriptions/<clip>.description.md` | Rebuilt in the same layout, with the corrected transcript under "Audio" |
+| `.originals/` (hidden, in each folder) | Untouched Whisper/vision copy, made on the first save only |
+| `<project>/.review.json` | Which clips are reviewed, and when |
+
+## Drive and video formats
+- Clips that are online-only in Drive for desktop download when you open them, so the first play can take a moment.
+- Sony/Panasonic `.MP4`/`.MOV` in H.264 play directly. If the browser can't play a file (HEVC on Windows, 10-bit 4:2:2, `.MTS`, `.avi`),
+  the page offers **Crear copia de vista previa**. That needs `ffmpeg` installed and makes a 720p copy in `~/.clip_review_cache`,
+  never in Drive. Timings stay the same.
+- Two computers editing the same clip at the same time: the last save wins. Review a project on one machine at a time.

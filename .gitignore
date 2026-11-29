@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+# per-machine config and working data, never commit
+.clip_sorter.json
+.work/
+.clip_review_cache/
+ClipInbox/
+ClipStaging/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.wav

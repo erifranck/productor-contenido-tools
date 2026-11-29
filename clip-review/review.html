@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Revisión de clips</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f6f6f4; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e2e1dc; --accent:#2f6fde; --hl:#fff4c2; --ok:#1f8a4c; --warn:#b4541a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#18181a; --panel:#222225; --ink:#ececea; --muted:#9a9a95; --line:#36363a; --accent:#6d9cff; --hl:#4a4420; --ok:#4cc27e; --warn:#f0965a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:10px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  header select { font:inherit; padding:4px 6px; max-width:340px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; padding:4px 10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:6px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.small { padding:1px 6px; font-size:12px; }
+  .spacer { flex:1; }
+  #status { color:var(--muted); font-size:13px; }
+  #status.dirty { color:var(--warn); }
+  main { flex:1; display:grid; grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr); min-height:0; }
+  #left { display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); }
+  .tabs { display:flex; gap:2px; padding:8px 14px 0; }
+  .tab { border:1px solid var(--line); border-bottom:none; border-radius:6px 6px 0 0; padding:5px 12px; cursor:pointer; color:var(--muted); background:transparent; }
+  .tab.on { background:var(--panel); color:var(--ink); font-weight:600; }
+  .tab .ok { color:var(--ok); }
+  #list { flex:1; overflow:auto; background:var(--panel); border-top:1px solid var(--line); padding:6px 0 40vh; }
+  .row { display:grid; grid-template-columns: 84px 1fr; gap:8px; padding:6px 14px; border-left:3px solid transparent; }
+  .row.cur { background:var(--hl); border-left-color:var(--accent); }
+  .row.sel { border-left-color:var(--accent); }
+  .time { font:12px ui-monospace, "SF Mono", Consolas, monospace; color:var(--muted); cursor:pointer; user-select:none; }
+  .time b { color:var(--ink); font-weight:500; }
+  .tools { display:none; gap:3px; flex-wrap:wrap; margin-top:3px; }
+  .row.sel .tools { display:flex; }
+  textarea { width:100%; font-family:inherit; font-size:15px; line-height:1.4; border:1px solid transparent; background:transparent; color:var(--ink); resize:none; padding:3px 5px; border-radius:4px; overflow:hidden; }
+  textarea:focus { outline:none; border-color:var(--accent); background:var(--panel); }
+  .changed textarea { border-left:2px solid var(--warn); }
+  .summary { padding:10px 14px; border-bottom:1px solid var(--line); }
+  .summary label, .audio label { font-size:12px; color:var(--muted); display:block; margin-bottom:2px; }
+  .summary textarea { border-color:var(--line); }
+  .audio { padding:10px 14px; color:var(--muted); font-size:13px; white-space:pre-wrap; }
+  #right { display:flex; flex-direction:column; padding:14px; gap:10px; min-height:0; }
+  video { width:100%; max-height:62vh; background:#000; border-radius:8px; }
+  .ctrl { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #clock { font:16px ui-monospace, "SF Mono", Consolas, monospace; }
+  #vmsg { color:var(--warn); font-size:13px; }
+  .help { color:var(--muted); font-size:12px; line-height:1.6; }
+  kbd { font:11px ui-monospace, monospace; border:1px solid var(--line); border-radius:3px; padding:0 4px; }
+  .empty { padding:30px; color:var(--muted); }
+  .clipmark { color:var(--ok); }
+</style>
+</head>
+<body>
+<header>
+  <select id="proj"></select>
+  <select id="clip"></select>
+  <button id="prev" title="Clip anterior">◀</button><button id="next" title="Clip siguiente">▶</button>
+  <span class="spacer"></span>
+  <label><input type="checkbox" id="okT"> Transcripción revisada</label>
+  <label><input type="checkbox" id="okD"> Descripción revisada</label>
+  <span id="status"></span>
+  <button id="save" class="primary" title="Ctrl/Cmd+S">Guardar</button>
+</header>
+<main>
+  <section id="left">
+    <div class="tabs">
+      <div class="tab on" data-tab="t">Transcripción <span id="tOk" class="ok"></span></div>
+      <div class="tab" data-tab="d">Descripción y planos <span id="dOk" class="ok"></span></div>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section id="right">
+    <video id="v" controls preload="metadata"></video>
+    <div id="vmsg"></div>
+    <div class="ctrl">
+      <span id="clock">00:00.00</span>
+      <button id="back">−2 s</button><button id="fwd">+2 s</button>
+      <select id="rate"><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select>
+      <label><input type="checkbox" id="follow" checked> Seguir el vídeo</label>
+      <label><input type="checkbox" id="loop"> Repetir segmento</label>
+    </div>
+    <div class="help">
+      Clic en el tiempo o en el texto lleva el vídeo a ese punto. Mientras se reproduce, se resalta el segmento actual.<br>
+      <kbd>Esc</kbd> reproducir/pausa · <kbd>Alt</kbd>+<kbd>Enter</kbd> reproducir este segmento · <kbd>Alt</kbd>+<kbd>[</kbd> / <kbd>]</kbd> inicio / fin = posición del vídeo ·
+      <kbd>Alt</kbd>+<kbd>S</kbd> dividir en el cursor · <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> segmento anterior/siguiente · <kbd>Ctrl/Cmd</kbd>+<kbd>S</kbd> guardar<br>
+      Se guardan el .srt y el .txt (Transcription) y el .vision.json y .description.md (Descriptions). La primera vez se guarda una copia del original en <code>.originals/</code>.
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const v = $("#v"), list = $("#list");
+let projects = [], clips = [], P = null, C = null, data = null, tab = "t";
+let segs = [], shots = [], summary = "", dirtyT = false, dirtyD = false, dirtyR = false, sel = -1, loopEnd = null, useProxy = false;
+
+const fmt = ms => { ms = Math.max(0, Math.round(ms)); const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000; return String(m).padStart(2, "0") + ":" + s.toFixed(2).padStart(5, "0"); };
+const fmtS = t => fmt(t * 1000).slice(0, -1);
+const api = async (url, opt) => { const r = await fetch(url, opt); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; };
+const q = (o) => new URLSearchParams(o).toString();
+const nowMs = () => v.currentTime * 1000;
+
+function setStatus(t, cls) { const s = $("#status"); s.textContent = t; s.className = cls || ""; }
+function markDirty() { setStatus("Cambios sin guardar", "dirty"); }
+const dirty = () => dirtyT || dirtyD || dirtyR;
+window.addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+async function loadProjects() {
+  projects = await api("/api/projects");
+  const sp = $("#proj"); sp.innerHTML = "";
+  if (!projects.length) { list.innerHTML = '<div class="empty">No se encontraron proyectos (carpetas con Clips/).</div>'; return; }
+  for (const p of projects) sp.add(new Option(`${p.name}  ·  ${p.stage}  ·  ${p.reviewed}/${p.clips} revisados`, p.id));
+  const last = localStorage.getItem("proj"); if (last && projects.some(p => p.id === last)) sp.value = last;
+  await openProject(sp.value);
+}
+async function openProject(id) {
+  if (dirty() && !confirm("Hay cambios sin guardar. ¿Descartarlos?")) { $("#proj").value = P; return; }
+  P = id; localStorage.setItem("proj", id);
+  clips = await api("/api/clips?" + q({ p: P }));
+  renderClipSelect();
+  const last = localStorage.getItem("clip:" + P);
+  await openClip(clips.some(c => c.name === last) ? last : (clips[0] || {}).name, true);
+}
+function renderClipSelect() {
+  const sc = $("#clip"); sc.innerHTML = "";
+  for (const c of clips) {
+    const mark = (c.transcript_ok ? "✓T " : "") + (c.description_ok ? "✓D " : "");
+    sc.add(new Option(`${mark}${c.name}${c.srt ? "" : "  (sin transcripción)"}`, c.name));
+  }
+  if (C) sc.value = C;
+}
+async function openClip(name, force) {
+  if (!name) { list.innerHTML = '<div class="empty">Este proyecto no tiene clips.</div>'; return; }
+  if (!force && dirty() && !confirm("Hay cambios sin guardar. ¿Descartarlos?")) { $("#clip").value = C; return; }
+  C = name; localStorage.setItem("clip:" + P, C); $("#clip").value = C;
+  data = await api("/api/clip?" + q({ p: P, c: C }));
+  segs = (data.segments || []).map(s => ({ ...s, orig: s.text }));
+  const d = data.desc || { description: "", shots: [], duration: 0 };
+  summary = d.description || ""; shots = (d.shots || []).map(s => ({ ...s, orig: s.caption }));
+  dirtyT = dirtyD = dirtyR = false; sel = -1; loopEnd = null;
+  $("#okT").checked = data.transcript_ok; $("#okD").checked = data.description_ok; updateTabMarks();
+  setStatus("");
+  loadVideo(false);
+  render();
+}
+function loadVideo(proxy) {
+  useProxy = proxy; $("#vmsg").textContent = proxy ? "" : "Cargando vídeo… (si está solo en la nube, Drive lo descarga primero)";
+  v.src = "/media?" + q({ p: P, c: C, ...(proxy ? { proxy: 1 } : {}) });
+  v.playbackRate = +$("#rate").value;
+}
+v.addEventListener("loadedmetadata", () => { $("#vmsg").textContent = ""; });
+v.addEventListener("error", async () => {
+  if (!C) return;
+  const st = await api("/api/proxy?" + q({ p: P, c: C })).catch(() => ({ state: "none" }));
+  if (st.state === "done" && !useProxy) return loadVideo(true);
+  const m = $("#vmsg");
+  m.innerHTML = "El navegador no puede reproducir este archivo (códec). ";
+  const b = document.createElement("button"); b.textContent = "Crear copia de vista previa (ffmpeg)"; m.append(b);
+  b.onclick = () => makeProxy();
+});
+async function makeProxy() {
+  const m = $("#vmsg"), clip = C;
+  m.textContent = "Creando copia de vista previa en este ordenador… (no se toca el original)";
+  let st = await api("/api/proxy?" + q({ p: P, c: clip, start: 1 }));
+  while (st.state === "running") { await new Promise(r => setTimeout(r, 1500)); st = await api("/api/proxy?" + q({ p: P, c: clip })); }
+  if (clip !== C) return;
+  if (st.state === "done") loadVideo(true); else m.textContent = "No se pudo crear la copia: " + st.state;
+}
+
+function autosize(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function render() {
+  list.innerHTML = "";
+  if (tab === "t") renderSegs(); else renderShots();
+  list.querySelectorAll("textarea").forEach(autosize);
+  highlight(true);
+}
+function renderSegs() {
+  if (data.segments === null) { list.innerHTML = '<div class="empty">Este clip no tiene .srt en Transcription/. Ejecuta <code>clip_sorter.py index</code> primero.</div>'; return; }
+  if (!segs.length) { list.innerHTML = '<div class="empty">Sin diálogo. Puedes añadir un segmento en la posición del vídeo.</div>'; }
+  segs.forEach((s, i) => {
+    const row = document.createElement("div"); row.className = "row" + (s.text !== s.orig ? " changed" : ""); row.dataset.i = i;
+    row.innerHTML = `<div class="time" title="Ir a este punto"><b>${fmt(s.start)}</b><br>${fmt(s.end)}</div>
+      <div><textarea rows="1" spellcheck="true" lang="es"></textarea><div class="tools">
+        <button class="small" data-a="start" title="Inicio = posición del vídeo (Alt+[)">[ inicio</button>
+        <button class="small" data-a="end" title="Fin = posición del vídeo (Alt+])">fin ]</button>
+        <button class="small" data-a="play" title="Reproducir segmento (Alt+Enter)">▶ escuchar</button>
+        <button class="small" data-a="split" title="Dividir en el cursor y en la posición del vídeo (Alt+S)">✂ dividir</button>
+        <button class="small" data-a="merge" title="Unir con el siguiente">⤓ unir</button>
+        <button class="small" data-a="del" title="Borrar segmento">✕ borrar</button>
+      </div></div>`;
+    const ta = row.querySelector("textarea"); ta.value = s.text;
+    ta.addEventListener("input", () => { s.text = ta.value; dirtyT = true; row.classList.toggle("changed", s.text !== s.orig); autosize(ta); markDirty(); });
+    ta.addEventListener("focus", () => select(i, true));
+    row.querySelector(".time").addEventListener("click", () => { select(i, true, true); });
+    row.querySelector(".tools").addEventListener("click", e => { const a = e.target.dataset.a; if (a) segAction(a, i, ta); });
+    list.append(row);
+  });
+  const add = document.createElement("div"); add.className = "row";
+  add.innerHTML = '<div></div><div><button class="small">+ Añadir segmento en la posición del vídeo</button></div>';
+  add.querySelector("button").onclick = () => {
+    const t = Math.round(nowMs()); let i = segs.findIndex(s => s.start > t); if (i < 0) i = segs.length;
+    const end = Math.min(t + 2000, i < segs.length ? segs[i].start : Infinity, v.duration ? v.duration * 1000 : Infinity);
+    if (end <= t) return alert("No hay hueco libre en esta posición.");
+    segs.splice(i, 0, { start: t, end: Math.round(end), text: "", orig: null }); dirtyT = true; markDirty(); render(); focusRow(i);
+  };
+  list.append(add);
+}
+function segAction(a, i, ta) {
+  const s = segs[i], t = Math.round(nowMs());
+  if (a === "play") { v.currentTime = s.start / 1000; loopEnd = s.end; v.play(); return; }
+  if (a === "start") { if (t >= s.end) return alert("El inicio debe ser antes del fin (" + fmt(s.end) + ")."); s.start = t; }
+  if (a === "end") { if (t <= s.start) return alert("El fin debe ser después del inicio (" + fmt(s.start) + ")."); s.end = t; }
+  if (a === "split") {
+    if (t <= s.start || t >= s.end) return alert("Coloca el vídeo dentro del segmento (entre " + fmt(s.start) + " y " + fmt(s.end) + ") y el cursor del texto donde quieras cortar.");
+    const pos = ta ? ta.selectionStart : Math.floor(s.text.length / 2);
+    const a1 = s.text.slice(0, pos).trim(), a2 = s.text.slice(pos).trim();
+    segs.splice(i, 1, { start: s.start, end: t, text: a1, orig: null }, { start: t, end: s.end, text: a2, orig: null });
+  }
+  if (a === "merge") { const n = segs[i + 1]; if (!n) return; segs.splice(i, 2, { start: s.start, end: n.end, text: (s.text + " " + n.text).trim(), orig: null }); }
+  if (a === "del") { if (!confirm("¿Borrar este segmento?")) return; segs.splice(i, 1); }
+  dirtyT = true; markDirty(); render(); focusRow(Math.min(i, segs.length - 1));
+}
+function renderShots() {
+  const top = document.createElement("div"); top.className = "summary";
+  top.innerHTML = `<label>Resumen del clip${data.desc_source === "md" ? " (leído del .description.md)" : ""}</label><textarea rows="2" lang="es"></textarea>`;
+  const ta = top.querySelector("textarea"); ta.value = summary;
+  ta.addEventListener("input", () => { summary = ta.value; dirtyD = true; autosize(ta); markDirty(); });
+  list.append(top);
+  if (!data.desc) list.insertAdjacentHTML("beforeend", '<div class="empty">Este clip no tiene descripción todavía. Puedes escribirla y añadir planos.</div>');
+  shots.forEach((s, i) => {
+    const row = document.createElement("div"); row.className = "row" + (s.caption !== s.orig ? " changed" : ""); row.dataset.i = i;
+    row.innerHTML = `<div class="time" title="Ir a este punto"><b>${fmtS(s.t)}</b></div>
+      <div><textarea rows="1" lang="es"></textarea><div class="tools"><button class="small" data-a="t" title="Tiempo = posición del vídeo (Alt+[)">⌖ tiempo = vídeo</button>
+      <button class="small" data-a="del" title="Borrar plano">✕ borrar</button></div></div>`;
+    const t = row.querySelector("textarea"); t.value = s.caption;
+    t.addEventListener("input", () => { s.caption = t.value; dirtyD = true; row.classList.toggle("changed", s.caption !== s.orig); autosize(t); markDirty(); });
+    t.addEventListener("focus", () => select(i, true));
+    row.querySelector(".time").addEventListener("click", () => select(i, true, true));
+    row.querySelector(".tools").addEventListener("click", e => {
+      const a = e.target.dataset.a; if (!a) return;
+      if (a === "t") { s.t = Math.round(v.currentTime * 10) / 10; shots.sort((x, y) => x.t - y.t); }
+      if (a === "del") { if (!confirm("¿Borrar este plano?")) return; shots.splice(i, 1); }
+      dirtyD = true; markDirty(); render();
+    });
+    list.append(row);
+  });
+  const add = document.createElement("div"); add.className = "row";
+  add.innerHTML = '<div></div><div><button class="small">+ Añadir plano en la posición del vídeo</button></div>';
+  add.querySelector("button").onclick = () => {
+    const t = Math.round(v.currentTime * 10) / 10; shots.push({ t, caption: "", orig: null }); shots.sort((x, y) => x.t - y.t);
+    dirtyD = true; markDirty(); render(); focusRow(shots.findIndex(s => s.t === t && s.caption === ""));
+  };
+  list.append(add);
+  const au = document.createElement("div"); au.className = "audio";
+  au.innerHTML = "<label>Audio (se copia de la transcripción al guardar)</label>";
+  au.append(segs.map(s => s.text).join(" ") || "(sin diálogo)"); list.append(au);
+}
+
+function rows() { return [...list.querySelectorAll(".row[data-i]")]; }
+function focusRow(i) { const r = rows()[i]; if (r) { const t = r.querySelector("textarea"); t.focus(); r.scrollIntoView({ block: "center" }); } }
+function startOf(i) { return tab === "t" ? segs[i].start / 1000 : shots[i].t; }
+function select(i, seek, force) {
+  sel = i; rows().forEach((r, k) => r.classList.toggle("sel", k === i));
+  if (!seek || i < 0) return;
+  const t = v.currentTime, s = startOf(i);
+  const inside = tab === "t" ? (t * 1000 >= segs[i].start && t * 1000 < segs[i].end) : curIndex() === i;
+  if (force || !inside) v.currentTime = s;
+  loopEnd = $("#loop").checked && tab === "t" ? segs[i].end : null;
+}
+function curIndex() {
+  const t = v.currentTime;
+  if (tab === "t") { const ms = t * 1000; return segs.findIndex(s => ms >= s.start && ms < s.end); }
+  if (!shots.length) return -1;
+  let best = 0; shots.forEach((s, k) => { if (Math.abs(s.t - t) < Math.abs(shots[best].t - t)) best = k; }); return best;
+}
+let lastCur = -2;
+function highlight(forceScroll) {
+  const i = curIndex();
+  if (i === lastCur && !forceScroll) return; lastCur = i;
+  rows().forEach((r, k) => r.classList.toggle("cur", k === i));
+  if (i >= 0 && $("#follow").checked && (forceScroll || !v.paused)) {
+    const r = rows()[i], typing = document.activeElement && document.activeElement.tagName === "TEXTAREA" && !r.contains(document.activeElement);
+    if (r && !typing) { const b = r.getBoundingClientRect(), L = list.getBoundingClientRect(); if (b.top < L.top || b.bottom > L.bottom) r.scrollIntoView({ block: "center", behavior: forceScroll ? "auto" : "smooth" }); }
+  }
+}
+function tick() {
+  $("#clock").textContent = fmt(nowMs());
+  if (loopEnd != null && nowMs() >= loopEnd) {
+    if ($("#loop").checked && tab === "t" && sel >= 0) v.currentTime = segs[sel].start / 1000; else { v.pause(); loopEnd = null; }
+  }
+  highlight(false);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+v.addEventListener("seeked", () => highlight(true));
+
+async function save() {
+  const body = { p: P, c: C };
+  if (dirtyT) body.segments = segs.map(({ start, end, text }) => ({ start, end, text }));
+  if (dirtyD) body.desc = { description: summary, shots: shots.map(({ t, caption }) => ({ t, caption })) };
+  if (dirtyR) { body.transcript_ok = $("#okT").checked; body.description_ok = $("#okD").checked; }
+  if (!dirty()) return setStatus("Nada que guardar");
+  setStatus("Guardando…");
+  try {
+    const r = await api("/api/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    segs.forEach(s => s.orig = s.text); shots.forEach(s => s.orig = s.caption);
+    dirtyT = dirtyD = dirtyR = false;
+    const c = clips.find(x => x.name === C); if (c) { c.transcript_ok = $("#okT").checked; c.description_ok = $("#okD").checked; renderClipSelect(); }
+    list.querySelectorAll(".changed").forEach(e => e.classList.remove("changed"));
+    api("/api/projects").then(ps => { projects = ps; const o = [...$("#proj").options].find(o => o.value === P), p = ps.find(x => x.id === P); if (o && p) o.text = `${p.name}  ·  ${p.stage}  ·  ${p.reviewed}/${p.clips} revisados`; }).catch(() => {});
+    setStatus("Guardado " + new Date().toLocaleTimeString() + " · " + r.saved.join(", "));
+  } catch (e) { setStatus("Error al guardar: " + e.message, "dirty"); alert("No se guardó: " + e.message); }
+}
+function updateTabMarks() { $("#tOk").textContent = $("#okT").checked ? "✓" : ""; $("#dOk").textContent = $("#okD").checked ? "✓" : ""; }
+
+$("#proj").onchange = e => openProject(e.target.value);
+$("#clip").onchange = e => openClip(e.target.value);
+$("#prev").onclick = () => { const i = clips.findIndex(c => c.name === C); if (i > 0) openClip(clips[i - 1].name); };
+$("#next").onclick = () => { const i = clips.findIndex(c => c.name === C); if (i < clips.length - 1) openClip(clips[i + 1].name); };
+$("#save").onclick = save;
+$("#okT").onchange = $("#okD").onchange = () => { dirtyR = true; updateTabMarks(); markDirty(); };
+$("#back").onclick = () => v.currentTime = Math.max(0, v.currentTime - 2);
+$("#fwd").onclick = () => v.currentTime += 2;
+$("#rate").onchange = e => v.playbackRate = +e.target.value;
+$("#loop").onchange = () => { loopEnd = $("#loop").checked && tab === "t" && sel >= 0 ? segs[sel].end : null; };
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  tab = t.dataset.tab; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t)); sel = -1; loopEnd = null; render();
+});
+document.addEventListener("keydown", e => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if (e.key === "Escape") { e.preventDefault(); v.paused ? v.play() : v.pause(); return; }
+  if (!e.altKey) return;
+  const ta = document.activeElement && document.activeElement.tagName === "TEXTAREA" ? document.activeElement : null;
+  if (e.code === "ArrowDown" || e.code === "ArrowUp") {
+    e.preventDefault(); const n = (tab === "t" ? segs : shots).length;
+    const i = Math.max(0, Math.min(n - 1, (sel < 0 ? -1 : sel) + (e.code === "ArrowDown" ? 1 : -1))); focusRow(i); return;
+  }
+  if (sel < 0) return;
+  if (tab === "t") {
+    const map = { Enter: "play", BracketLeft: "start", BracketRight: "end", KeyS: "split" };
+    const a = map[e.code] || (e.key === "Enter" ? "play" : null);
+    if (a) { e.preventDefault(); segAction(a, sel, ta); if (a !== "play") focusRow(sel); }
+  } else if (e.code === "BracketLeft") {
+    e.preventDefault(); shots[sel].t = Math.round(v.currentTime * 10) / 10; shots.sort((x, y) => x.t - y.t); dirtyD = true; markDirty(); render();
+  }
+});
+loadProjects().catch(e => list.innerHTML = '<div class="empty">Error: ' + e.message + "</div>");
+</script>
+</body>
+</html>
