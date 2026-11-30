@@ -13,7 +13,7 @@ Script: `clip_cutter.py` in this folder (installed copy: `~/clip-sorter/clip_cut
 
 Before starting, confirm only what is missing:
 - Which recording (a file in `<Project>/Clips/`), the topic in the user's words, and the target length (default 40 s, 60 s max for Reels/TikTok/Shorts).
-- Whether to remove pauses (default yes: gaps over 0.6 s cut down to 0.25 s).
+- Whether to remove pauses (default yes: any pause over 0.45 s, heard in the audio or seen between words, cut down to 0.2 s; use `"tighten": {"max_gap": 0.45, "keep": 0.2}`).
 
 ## 2. Word-level transcript
 
@@ -62,7 +62,7 @@ Write `<Project>/Timeline/<name>.plan.json` (name: `<YYYY-MM-DD>_<ShortTopic>`, 
   "source": "../Clips/live_2026-11-28.mp4",
   "words": "../Transcription/live_2026-11-28.words.json",
   "ranges": [{"from": 412, "to": 431}, {"w0": 5120, "w1": 5188}],
-  "tighten": {"max_gap": 0.6, "keep": 0.25},
+  "tighten": {"max_gap": 0.45, "keep": 0.2},
   "pad": 0.12,
   "target_seconds": 40,
   "caption_words": 5,
