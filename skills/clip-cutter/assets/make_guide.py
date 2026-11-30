@@ -85,9 +85,9 @@ def build(out_pdf: Path):
         p.text(f"–  {s}", indent=8, gap=3)
     p.space(8)
 
-    p.text("2. Activar la transparencia de los subtítulos (importante)", 13, True, color=blue)
-    p.text("Al importar desde .fcpxml, Resolve a veces ignora el canal alfa y los subtítulos tapan el video "
-           "con fondo negro. Se arregla una sola vez:", gap=4)
+    p.text("2. Si los subtítulos tapan el video con fondo negro", 13, True, color=blue)
+    p.text("El clip .captions.mov trae transparencia y normalmente se ve bien sin hacer nada. Si ves un fondo "
+           "negro encima del video, se arregla una sola vez:", gap=4)
     for s in ["En el Media Pool, clic derecho sobre el clip .captions.mov > Clip Attributes...",
               "Pestaña Video > Alpha Mode: elige \"Straight\" (si no cambia nada, prueba \"Premultiplied\").",
               "OK. El fondo negro desaparece y se ve el video debajo."]:

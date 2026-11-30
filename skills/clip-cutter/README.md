@@ -10,9 +10,9 @@ Each feature is its own skill command. The agent always proposes a plan, you app
 |---|---|---|
 | `clip-cutter` | **Built** (`clip_cutter.py`) | Topic found in the Whisper transcript, cut on sentence boundaries, pauses removed as separate cuts on V1/A1, markers, `.srt` re-timed to the cut |
 | `silence-cut` | Built into `clip-cutter` (`tighten`); standalone command next | Same cuts on a whole clip, no topic selection |
-| `captions` | **Built** (`captions.py`) | Animated caption overlay (ProRes 4444 with alpha) on V2: teleprompter scroll, word bounce, accent color, bold/thin by idea; `.srt` stays as fallback |
+| `captions` | **Built** (`captions.py`) | Animated caption overlay (PNG-in-MOV with alpha) on V2: teleprompter scroll, word bounce, accent color, bold/thin by idea; `.srt` stays as fallback |
 | `my-styles` | Later | Your own caption/motion presets (fonts, colors, animation curves) as one style file the caption and motion renderers read |
-| `chroma-transitions` | Later | Your frame-by-frame chroma-key transitions keyed once (ffmpeg chromakey/despill -> ProRes 4444 alpha), placed on V3 at each cut |
+| `chroma-transitions` | Later | Your frame-by-frame chroma-key transitions keyed once (ffmpeg chromakey/despill -> PNG-in-MOV alpha), placed on V3 at each cut |
 | `text-behind` | Later | Text placed behind the speaker: person matte (MediaPipe/RVM) + text rendered as two overlay layers, or a Magic Mask note if you use Resolve Studio |
 | `motion` | Later | Motion graphics from the Converzzo/Remotion references rendered as alpha overlays on V4, anchored to spoken words |
 

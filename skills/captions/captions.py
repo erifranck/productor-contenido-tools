@@ -3,7 +3,7 @@
 captions.py - animated captions rendered as a transparent overlay clip for Resolve / Premiere.
 
 Input:  <name>.words.json written by clip_cutter.py export (word timings on the cut's timeline)
-Output: <name>.captions.mov  ProRes 4444 with alpha, starts at 0. clip_cutter.py puts it on V2 of
+Output: <name>.captions.mov  PNG-in-MOV with alpha (Resolve and Premiere read it), starts at 0. clip_cutter.py puts it on V2 of
         the .fcpxml / .premiere.xml; the plain .srt stays as a fallback.
 
 How it works: no animation library. Pillow draws every frame, the easing curves below make the
@@ -228,8 +228,9 @@ def render(words_json, out, width, height, fps, duration, style=None, bold=None)
     mod, ctx = _prepare(words_json, width, height, fps, style, bold)
     n = int(round(duration * fps))
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
-           "-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-c:v", "prores_ks", "-profile:v", "4444",
-           "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0", str(out)]
+           "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
+           # PNG inside .mov: DaVinci Resolve reads its alpha; it ignored the alpha of ffmpeg's ProRes 4444
+           "-c:v", "png", "-pix_fmt", "rgba", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     empty = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     for fi in range(n):

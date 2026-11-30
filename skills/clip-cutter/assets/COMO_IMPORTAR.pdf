@@ -38,9 +38,9 @@ BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 424.3 Td (archivo \(vertical, mismo tamaño y
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 407.1 Td (–  Si los clips salen en rojo \(Media Offline\): en el Media Pool selecciona los clips, clic) Tj ET
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 393.0 Td (derecho > Relink Selected Clips... y elige la carpeta Clips del proyecto para el video, y) Tj ET
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 378.8 Td (esta carpeta Editable para el archivo .captions.mov.) Tj ET
-BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 353.6 Td (2. Activar la transparencia de los subtítulos \(importante\)) Tj ET
-BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 332.1 Td (Al importar desde .fcpxml, Resolve a veces ignora el canal alfa y los subtítulos tapan el) Tj ET
-BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 317.9 Td (video con fondo negro. Se arregla una sola vez:) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 353.6 Td (2. Si los subtítulos tapan el video con fondo negro) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 332.1 Td (El clip .captions.mov trae transparencia y normalmente se ve bien sin hacer nada. Si ves un) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 317.9 Td (fondo negro encima del video, se arregla una sola vez:) Tj ET
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 299.7 Td (–  En el Media Pool, clic derecho sobre el clip .captions.mov > Clip Attributes...) Tj ET
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 282.5 Td (–  Pestaña Video > Alpha Mode: elige "Straight" \(si no cambia nada, prueba) Tj ET
 BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 268.4 Td ("Premultiplied"\).) Tj ET
