@@ -1,0 +1,64 @@
+# Caption styles
+
+Each file here is one caption look. `captions.py` is the engine: it loads the words, fonts and colors, calls your style once per frame, and encodes the frames into a transparent ProRes clip. A style only decides **what to draw at time `t`**.
+
+No animation library is involved: [Pillow](https://pillow.readthedocs.io/) draws, the easing functions in `captions.py` make the motion, and ffmpeg encodes.
+
+| Style | Look |
+|---|---|
+| `prompter` | Teleprompter: lines scroll up, upcoming words dimmed, each word bounces in and lights up |
+| `explosive` | 1-2 words at a time, huge, all caps; elastic pop, shake and tilt; key words get their own beat |
+
+## Write a new style
+
+1. Copy `prompter.py` or `explosive.py` to `my_style.py` (lowercase, letters, digits, `_`).
+2. Change `DEFAULTS` (its knobs, merged over the base style) and `draw()`.
+3. Check it in seconds without rendering video:
+
+   ```bash
+   python3 captions.py <cut>.words.json /tmp/check.png --size 540x960 --stills 0.5,1,2,3 \
+     --style my_style.json --bold bold.json
+   ```
+
+   `my_style.json` is `{"name": "my_style", "font_bold": "...", "font_thin": "..."}` plus any knob you want to override.
+4. Use it in a cut: `"captions": {"style": {"name": "my_style", ...}, "bold": [...]}` in the plan, then `clip_cutter.py export <plan> --preview`.
+
+`python3 captions.py --list` shows every style found.
+
+## The contract
+
+```python
+DEFAULTS = {"size": 0.12, "y": 0.6}   # optional: your knobs and their defaults
+
+def setup(ctx):                        # optional: runs once, precompute here
+    ctx.state["groups"] = ctx.groups(max_words=3)
+
+def draw(ctx, canvas, t):              # required: draw the frame at t seconds onto canvas
+    ...
+```
+
+`canvas` is a transparent RGBA Pillow image the size of the video. Draw nothing to show nothing.
+
+### What `ctx` gives you
+
+| | |
+|---|---|
+| `ctx.words[j]` | `{"text", "start", "end"}` in seconds on the cut's timeline |
+| `ctx.bold[j]` | True if word j is a key word (the plan's `bold` list) |
+| `ctx.st` | the merged style dict: your `DEFAULTS` + the plan's overrides |
+| `ctx.W`, `ctx.H`, `ctx.fps` | frame size and rate |
+| `ctx.state` | a dict for anything you want to keep between frames |
+| `ctx.groups(max_words, max_chars, pause, break_on_bold, merge_lonely)` | words grouped into what shows together: `[{"idx": [j...], "start", "end"}]` |
+| `ctx.current(groups, t)` | index of the group on screen at t (or None) |
+| `ctx.row(idx, size, space)` | lay a group out on one line: x offsets from the centre and a fit-to-width scale |
+| `ctx.word(canvas, j, cx, cy, color, scale, alpha, rotate, kind, size)` | draw word j centred at (cx, cy); `kind` is `"bold"`/`"thin"` (default from `ctx.bold`), `size` overrides the font size |
+| `ctx.measure(j, kind, size)` | word width in px |
+
+Easing helpers to import from `captions`: `ease_out`, `ease_in`, `ease_out_back` (overshoot), `ease_out_elastic` (wobble), `shake(t, px)` (decaying jitter), `clamp`.
+
+### Rules of thumb
+
+- Every motion is a function of `t` only (no frame counters), so any frame can be drawn on its own and `--stills` works.
+- Words appear at `words[j]["start"]`, never before (a 30-50 ms lead is fine).
+- Keep text inside about 90% of the width (`ctx.row` does it) and away from faces.
+- Bold words carry the idea: make them bigger, heavier or coloured, not everything at once.

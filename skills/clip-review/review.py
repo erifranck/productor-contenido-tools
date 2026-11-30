@@ -39,7 +39,8 @@ def rd(p: Path): return p.read_text(encoding="utf-8", errors="replace")
 def wr(p: Path, text: str):
     """Atomic write: never leaves a half-written file in Drive."""
     tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:   # works on Python 3.9 (macOS)
+        fh.write(text)
     os.replace(tmp, p)
 
 def backup(p: Path):
@@ -321,6 +322,12 @@ class Handler(BaseHTTPRequestHandler):
 
 PAGE = (Path(__file__).with_name("review.html")).read_text(encoding="utf-8") if Path(__file__).with_name("review.html").exists() else "<h1>review.html is missing; keep it next to review.py</h1>"
 
+def already_running(port):
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/projects", timeout=2) as r: return r.status == 200
+    except Exception: return False
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("folders", nargs="*", help="project folder(s) or folders that contain projects")
@@ -330,8 +337,18 @@ def main():
     roots = roots_from_args(a.folders)
     Handler.store = Store(roots)
     n = len(find_projects(roots))
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
-    url = f"http://127.0.0.1:{a.port}/"
+    port = a.port
+    while True:
+        try: srv = ThreadingHTTPServer(("127.0.0.1", port), Handler); break
+        except OSError:
+            if already_running(port):
+                # The editor is already open in another window: just show it again.
+                log(f"The editor is already running at http://127.0.0.1:{port}/")
+                if not a.no_browser: webbrowser.open(f"http://127.0.0.1:{port}/")
+                return
+            port += 1
+            if port > a.port + 20: sys.exit("No free port found.")
+    url = f"http://127.0.0.1:{port}/"
     log(f"{n} project(s) found in: " + "; ".join(map(str, roots)))
     log(f"Open {url}   (Ctrl+C to stop)")
     if not a.no_browser: threading.Timer(0.5, lambda: webbrowser.open(url)).start()

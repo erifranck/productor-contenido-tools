@@ -59,7 +59,7 @@
   <label><input type="checkbox" id="okT"> Transcripción revisada</label>
   <label><input type="checkbox" id="okD"> Descripción revisada</label>
   <span id="status"></span>
-  <button id="save" class="primary" title="Ctrl/Cmd+S">Guardar</button>
+  <button id="save" class="primary" title="Guarda en los archivos del clip (Ctrl/Cmd+S)">💾 Guardar en archivos</button>
 </header>
 <main>
   <section id="left">
@@ -325,9 +325,14 @@ $("#loop").onchange = () => { loopEnd = $("#loop").checked && tab === "t" && sel
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   tab = t.dataset.tab; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t)); sel = -1; loopEnd = null; render();
 });
+// Cmd/Ctrl+S: caught first (capture phase) so the browser never saves the web page.
+window.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && (e.code === "KeyS" || (e.key || "").toLowerCase() === "s")) {
+    e.preventDefault(); e.stopPropagation(); save();
+  }
+}, true);
 document.addEventListener("keydown", e => {
-  const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.code === "KeyS" || (e.key || "").toLowerCase() === "s")) return;
   if (e.key === "Escape") { e.preventDefault(); v.paused ? v.play() : v.pause(); return; }
   if (!e.altKey) return;
   const ta = document.activeElement && document.activeElement.tagName === "TEXTAREA" ? document.activeElement : null;
@@ -344,6 +349,12 @@ document.addEventListener("keydown", e => {
     e.preventDefault(); shots[sel].t = Math.round(v.currentTime * 10) / 10; shots.sort((x, y) => x.t - y.t); dirtyD = true; markDirty(); render();
   }
 });
+if (location.protocol === "file:") {
+  document.body.innerHTML = '<div class="empty" style="font-size:16px;max-width:640px;margin:60px auto">' +
+    '<h2>Este archivo no se abre directamente</h2>Abre el editor con <b>Revisar clips.command</b> (Mac) o <b>Revisar clips.bat</b> (Windows), ' +
+    'o con <code>python3 review.py</code>. Así se inicia el servidor que guarda los cambios en los archivos del clip.</div>';
+  throw new Error("opened as file");
+}
 loadProjects().catch(e => list.innerHTML = '<div class="empty">Error: ' + e.message + "</div>");
 </script>
 </body>

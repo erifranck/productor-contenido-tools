@@ -1,43 +1,64 @@
-# Productor de Contenido: video production tools
+# Productor de Contenido: video production skills
 
-Local-first tools for the "Proyectos para Editores" video pipeline: raw clips are sorted into projects, transcribed and described on your own computer, pushed to Google Drive, handed to an editor by moving the whole project folder, and tracked in Notion.
+Agent skills and scripts for the "Proyectos para Editores" pipeline. Raw clips are sorted into projects, transcribed and described on your own computer, pushed to Google Drive, cut into editable DaVinci Resolve timelines with animated captions, handed to an editor by moving the whole project folder, and tracked in Notion.
+
+Each skill is one folder: `SKILL.md` tells the agent when and how to use it, and the scripts it runs sit next to it.
+
+```
+skills/
+├── producer-pipeline/   rules: Notion tracker, task statuses, file naming, Guion markers
+├── clip-sorter/         inbox → projects → Drive → editor (clip_sorter.py)
+├── clip-review/         fix transcripts and descriptions next to the video (review.py)
+├── clip-cutter/         topic → Resolve/Premiere timeline, pauses removed (clip_cutter.py)
+└── captions/            animated caption overlay on V2 (captions.py + caption_styles/ + fonts/)
+docs/                    workflow, Drive snapshot, research notes
+install.sh / install.ps1 copy the scripts into ~/clip-sorter on a computer
+```
 
 ## Pipeline
 
 ```
 record ─▶ ~/ClipInbox ─scan─▶ plan.json ─apply─▶ ~/ClipStaging/<Project>/ ─push─▶ Drive/InProgress ─assign─▶ Drive/Proyectos_<Editor>_editor
-                         (Whisper + Qwen2.5-VL)       (template folders)                                 │
-                                                                                            review editor ◀┘ (fix transcripts/descriptions)
+          (clip-sorter: faster-whisper + Qwen2.5-VL via Ollama)                        │
+                                                          clip-review: fix transcript ◀┘
+                                                          clip-cutter: <Project>/Timeline/<name>.fcpxml  ─▶ DaVinci Resolve
+                                                          captions:    <name>.captions.mov on V2 (prompter / explosive)
 ```
 
-| Piece | Where | What it does |
-|---|---|---|
-| Clip sorter | [`clip-sorter/`](clip-sorter/) | `init`, `scan`, `apply`, `push`, `index`, `assign`, `status`. Transcribes with local **faster-whisper**, describes frames with a local vision model (**Qwen2.5-VL via Ollama**, `qwen2.5vl:7b` or `:3b`), groups clips by topic, matches them to existing Drive projects using only the small text files, and builds each project from the template. Works on macOS and Windows. See [SETUP.md](clip-sorter/SETUP.md). |
-| Drive project template | built by `apply` / `push` | `Clips, B-Roll, SFX, Music, Transcription, Descriptions, Animations, Guion` plus `project.json`. Projects live in `InProgress (Not Editor Selected)/` until assigned, then move whole into `Proyectos_<Editor>_editor/`. |
-| Notion tracker | Notion "Video Projects" database | One row per project. `project.json` carries the same fields (name, folder_state Unassigned/Assigned, editor, recorded_on, clips, path); "In review" and "Done" are set in Notion. |
-| Review editor | [`clip-review/`](clip-review/) | Local web page (`python3 review.py`, http://127.0.0.1:8765) with the transcript next to the video. Click a line to seek, edit, split, merge, retime; saves corrected `.srt`/`.txt`/descriptions back into the project and keeps the originals. |
-| Workflow | [`docs/workflow.md`](docs/workflow.md) | Folder states, editor handoff, chat commands, production task list. |
-| Research | [`docs/reviews/`](docs/reviews/) | Notes on `coleam00/skills` (edit-video) and the Converzzo effects/typography plugins. |
-| Drive snapshot | [`docs/drive-map.md`](docs/drive-map.md) | Read-only map of the Drive folders on 2026-11-29. |
+| Skill | What it does |
+|---|---|
+| [producer-pipeline](skills/producer-pipeline/SKILL.md) | Agent rules: Notion "Video Projects" tracker, who owns each task and which statuses it can reach, signals read from the Guion and the folders, the `CODE_PROJECTNAME_PART_n` naming convention. |
+| [clip-sorter](skills/clip-sorter/SKILL.md) | `init`, `scan`, `apply`, `push`, `index`, `assign`, `status`. Local transcription and vision description, grouping by topic, matching to existing Drive projects using only small text files, project template, size-verified push. macOS and Windows. [Setup](skills/clip-sorter/SETUP.md). |
+| [clip-review](skills/clip-review/SKILL.md) | Local web page (double-click `Revisar clips.command` / `.bat`) with the transcript next to the video: seek, edit, split, merge, retime, save back into the project with originals kept. |
+| [clip-cutter](skills/clip-cutter/SKILL.md) | Finds a topic in a long recording, cuts on sentence boundaries, removes pauses (where Whisper and ffmpeg agree), and exports `.fcpxml` (Resolve), FCP7 `.xml` (Premiere), `.srt`, markers and a report. |
+| [captions](skills/captions/SKILL.md) | Renders animated captions as ProRes 4444 with alpha on V2. Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default) and **explosive** (1-2 huge words with an elastic pop). Bundled font: Inter (OFL). |
 
-`clip-sorter/legacy/clip_sorter.v2-drive-direct.py` is the earlier version that worked directly inside the Drive sync folder. It is kept for reference; use `clip-sorter/clip_sorter.py`.
+## Install on a computer
 
-## Status (2026-11-29)
+```bash
+git clone <this repo> && cd productor-contenido-tools
+./install.sh                       # macOS: copies the scripts into ~/clip-sorter
+# Windows: powershell -ExecutionPolicy Bypass -File install.ps1
+```
 
-**Finished**
-- Clip sorter, local-first version (inbox → staging → Drive, size-verified push, cross-computer conflict handling).
-- Setup guide for the Mac mini, MacBook and Windows PC.
-- Review editor for transcripts and descriptions, with ffmpeg preview copies for codecs the browser can't play.
-- Workflow doc: folder states, commands, task tracking.
-- Notion "Video Projects" fields mirrored in `project.json`.
-- Research reviews of the edit-video skill and the Converzzo plugins.
+Then follow [SETUP.md](skills/clip-sorter/SETUP.md) once per computer (venv, `pip install faster-whisper open_clip_torch pillow`, Ollama + `qwen2.5vl:7b`, ffmpeg, `clip_sorter.py init`). Re-run the installer after a `git pull`; it never touches `.venv` or `~/.clip_sorter.json`.
+
+## Status (2026-11-30)
+
+**Working**
+- Clip sorter, local-first (inbox → staging → Drive), with cross-computer conflict handling.
+- Review editor with double-click launchers for macOS and Windows.
+- Clip cutter with Resolve FCPXML and Premiere XML export, tested on a real recording (`2026-11-30_IAenAnimacion`: a 1:19 cut in 17 clips with HOOK / BODY / CONCLUSION markers).
+- Animated captions on V2, prompter and explosive styles, with a guide for writing new ones.
+- Notion tracker rules and naming convention (producer-pipeline).
 
 **Pending**
-- First real `scan` on actual recordings (nothing has been sorted end to end yet).
-- DaVinci Resolve timeline exporter prototype (build a Resolve timeline from a project's clips and corrected transcripts).
-- Migrate the existing project that still uses `Clips / B-Roll / Audio` to the new template.
-- Open questions in the workflow doc: separate Review/Done root folders, Whisper model and language defaults.
+- First full `scan` → `push` run on real recordings from the inbox.
+- Open the exported FCPXML in a real DaVinci Resolve and confirm relinking (so far checked with OpenTimelineIO).
+- Standalone `silence-cut` command; later `my-styles`, `chroma-transitions`, `text-behind`, `motion` (see the [clip-cutter README](skills/clip-cutter/README.md)).
+- Migrate the older project that still uses `Clips / B-Roll / Audio` to the new template.
+- Open questions in [docs/workflow.md](docs/workflow.md): separate Review/Done root folders, Whisper model and language defaults.
 
-## Config
+## Not in this repo
 
-Each computer keeps its own settings in `~/.clip_sorter.json`, created by `clip_sorter.py init`. That file holds local paths and is not part of this repo.
+Per-computer config (`~/.clip_sorter.json`), the inbox and staging folders, and all media. See `.gitignore`.

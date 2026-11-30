@@ -5,13 +5,22 @@ Click a line and the video jumps there; play the video and the current line ligh
 corrected files back into the project, so captions are built from the fixed `.srt`.
 
 ## Install
-Nothing new. It uses plain Python (already installed for the clip sorter). Copy **both** files into the same folder,
+Nothing new. It uses plain Python (already installed for the clip sorter). Copy these into the same folder,
 next to `clip_sorter.py`:
 
 - `review.py`
 - `review.html`
+- `Revisar clips.command` (Mac) or `Revisar clips.bat` (Windows)
 
 ## Run
+Double-click **Revisar clips.command** (Mac) or **Revisar clips.bat** (Windows) in the clip-sorter folder. It starts the
+local server and opens the editor in your browser; keep that terminal window open while you work. Save with the
+**💾 Guardar en archivos** button or Cmd/Ctrl+S: both write into the clip's files. Don't open `review.html` directly.
+If the editor is already running, double-clicking again just reopens the page.
+
+First time on a Mac, if it says the file can't be opened: right-click it > Open, once.
+
+From a terminal instead:
 | | macOS | Windows |
 |---|---|---|
 | All projects (staging + Drive, read from `~/.clip_sorter.json`) | `python3 ~/clip-sorter/review.py` | `py %USERPROFILE%\clip-sorter\review.py` |

@@ -1,0 +1,82 @@
+---
+name: clip-cutter
+description: Cut a topic out of a long recording or livestream into an editable DaVinci Resolve / Premiere timeline, on sentence boundaries, with pauses removed and captions as SRT. Use when the user says "corta", "clip cutter", "saca X segundos sobre <tema>", or names a topic to find in a long video.
+---
+
+# Clip cutter
+
+Turn "40 sec about '<topic>'" plus a long recording into a timeline the editor can still trim. Nothing is rendered: the result is cuts on the original file.
+
+Script: `clip_cutter.py` in this folder (installed copy: `~/clip-sorter/clip_cutter.py`) (needs Python 3.9+, ffprobe; `transcribe` also needs faster-whisper).
+
+## 1. Ask once, then work
+
+Before starting, confirm only what is missing:
+- Which recording (a file in `<Project>/Clips/`), the topic in the user's words, and the target length (default 40 s, 60 s max for Reels/TikTok/Shorts).
+- Whether to remove pauses (default yes: gaps over 0.6 s cut down to 0.25 s).
+
+## 2. Word-level transcript
+
+Look for `<Project>/Transcription/<clip>.words.json`. If missing:
+
+```
+python3 ~/clip-sorter/clip_cutter.py transcribe "<Project>/Clips/<clip>.mp4" --model small --language es
+```
+
+If Whisper can't run (no model on this machine), estimate word timings from the existing `.srt` and the audio:
+`python3 ~/clip-sorter/clip_cutter.py from-srt <clip>.srt <clip>.mp4 --out <Project>/Transcription/<clip>.words.approx.json`.
+Cuts still land in real pauses (the exporter snaps every cut to quiet audio), but a cut inside a burst of speech can pull in a neighbouring word, so prefer ranges that start and end at pauses. Say in the report that timings are estimated.
+
+## 2b. Fix Whisper mistakes (show before saving)
+
+Read the whole transcript and list nonsense words with the fix (Spanish streams: "la ella"/"la ida"/"y a" misheard for "IA", missing accents, names like DotCSV). Mark each fix **Applied** (obvious) or **Check** (a guess). Write `<clip>.fixes.md` and a corrected `.srt` for the user to review; never overwrite the original transcript until they approve (backups go to `Transcription/.originals/`). Build words and captions from the corrected text.
+
+## 3. Find the topic
+
+1. Get candidates: `python3 ~/clip-sorter/clip_cutter.py sentences <words.json> --search "<topic>" --window 90`
+2. Read each candidate in full with some context: `sentences <words.json> --from N-10 --to M+10`.
+3. Pick the passage that best covers the topic. Rules:
+   - Start on a sentence that makes sense with no context (a hook, a claim, a question). Skip "bueno", "entonces", "como decía", greetings, and chat replies ("sí, Juan, buena pregunta") unless they are the point.
+   - End on a sentence that closes the idea. Never end mid-list or on a cliffhanger to a later part.
+   - Ranges can be non-contiguous (`ranges` is a list) to drop a tangent or a repeated take in the middle. Prefer one range when it fits the target.
+   - Stay within about 15% of the target length after pause removal (sentence length is in the listing).
+   - If the topic appears more than once in the stream, show the user the 2-3 best options instead of choosing silently.
+
+For summaries ("resumen de 1 minuto sobre X"), build hook → body → conclusion/CTA from the best passages anywhere in the stream (ranges can come in any order). The hook is the strongest single claim. Say when the material has no CTA so the user can add one (a text card or a 3 s recording). Put a marker at the start of each part.
+
+## 4. Propose the plan, wait for OK
+
+Show the user: sentence ranges with times, the exact text that will be kept, the estimated length, and any dropped middle part. Only export after they approve (they can change ranges by sentence number).
+
+## 5. Export
+
+Write `<Project>/Timeline/<name>.plan.json` (name: `<YYYY-MM-DD>_<ShortTopic>`, no spaces):
+
+```json
+{
+  "name": "2026-11-30_SquashStretch",
+  "source": "../Clips/live_2026-11-28.mp4",
+  "words": "../Transcription/live_2026-11-28.words.json",
+  "ranges": [{"from": 412, "to": 431}, {"w0": 5120, "w1": 5188}],
+  "tighten": {"max_gap": 0.6, "keep": 0.25},
+  "pad": 0.12,
+  "target_seconds": 40,
+  "caption_words": 5,
+  "markers": [{"sentence": 418, "note": "B-roll: Disney 12 principles chart"}]
+}
+```
+
+Ranges take sentence ids (`from`/`to`) or word indices (`w0`/`w1`, from `sentences <words> --words-at 8:55-9:10`). Paths are relative to the plan file; `link_path` sets the media path written into the XML when exporting on another machine. Omit `tighten` to keep pauses. Then:
+
+```
+python3 ~/clip-sorter/clip_cutter.py export "<Project>/Timeline/<name>.plan.json" --preview
+```
+
+## 6. Check, then report
+
+Read `<name>.md`: the length, the first and last words of each clip, and the text on the timeline. If the text starts or ends mid-idea, or the length is far from the target, fix the plan and export again. Then tell the user:
+- Length and number of clips, pauses removed.
+- How to open it: **Resolve**: File > Import > Timeline > `<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
+- `<name>.words.json` is the input for the captions step.
+
+Never edit or move files in `Clips/`. Everything goes in `Timeline/`.

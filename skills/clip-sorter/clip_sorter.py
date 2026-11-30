@@ -28,8 +28,8 @@ TEMPLATE = ["Clips", "B-Roll", "SFX", "Music", "Transcription", "Descriptions", 
 EDITOR_RE = re.compile(r"^Proyectos?_(.+?)_editora?$", re.I)
 # UTF-8 everywhere (Windows defaults to cp1252)
 _rt, _wt = Path.read_text, Path.write_text
-Path.read_text = lambda self, encoding="utf-8", errors=None: _rt(self, encoding=encoding, errors=errors)
-Path.write_text = lambda self, data, encoding="utf-8", errors=None: _wt(self, data, encoding=encoding, errors=errors)
+Path.read_text = lambda self, encoding="utf-8", errors=None, **kw: _rt(self, encoding=encoding, errors=errors, **kw)
+Path.write_text = lambda self, data, encoding="utf-8", errors=None, **kw: _wt(self, data, encoding=encoding, errors=errors, **kw)
 for _s in (sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8")
     except Exception: pass
@@ -46,6 +46,8 @@ la las le les lo los mas me mi mis mucho muy nada ni no nos o otra otro para per
 porque que se sea ser si sin sobre son su sus tambien te tiene todo tu un una uno unos y ya
 yo eh este pues bueno entonces vale okay ok asi aqui ahi alla bien va voy vamos hacer hace
 the and to of a in is it that this for you with on be are was so just like i we they
+más está estoy están estás también así aquí ahí allá qué cómo cuál dónde cuándo sí tú él mí
+entonces porque solamente cosa cosas digo dice decir tengo tienes puede pueden hacer creo
 """.split())
 
 # ---------------------------------------------------------------- helpers

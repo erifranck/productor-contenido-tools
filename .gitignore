@@ -13,3 +13,10 @@ ClipStaging/
 *.mov
 *.MOV
 *.wav
+*.mkv
+*.m4a
+*.mp3
+*.mts
+*.MTS
+*.fcpxml
+*.premiere.xml
