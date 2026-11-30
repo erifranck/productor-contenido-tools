@@ -229,7 +229,7 @@ def render(words_json, out, width, height, fps, duration, style=None, bold=None)
     n = int(round(duration * fps))
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
            "-s", f"{width}x{height}", "-r", str(fps), "-i", "-", "-c:v", "prores_ks", "-profile:v", "4444",
-           "-pix_fmt", "yuva444p10le", "-alpha_bits", "8", "-qscale:v", "10", "-vendor", "apl0", str(out)]
+           "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     empty = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     for fi in range(n):
