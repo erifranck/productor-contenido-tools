@@ -41,6 +41,10 @@ Pick with `style.name`; `python3 captions.py --list` shows what exists. Each sty
 
 Before a full render, check a style with stills: `python3 captions.py <words.json> /tmp/s.png --size 540x960 --stills 0.5,1,2,3 --style s.json --bold b.json`.
 
+## Horizontal (16:9)
+
+Sizes are measured on the frame's short side, so a style looks the same in 9:16 and 16:9. On horizontal videos each style applies its `LANDSCAPE` settings (prompter: lower third, up to 6 words per line; explosive: centred, a bit smaller). Override them per video with `"landscape": {...}` inside the style.
+
 ## Prompter knobs
 
 `pop_from` / `pop_time` (bounce size and speed), `scroll_time` (teleprompter slide), `previous_alpha` / `previous_scale` (the line above), `upper` (all caps), `stroke` (outline in px), `max_width`.

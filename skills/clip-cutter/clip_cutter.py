@@ -479,6 +479,15 @@ def cmd_export(a):
         else:
             s = next((s for s in sents if s["id"] == m["sentence"]), None); t = s and s["start"]
         if t is not None: markers.append({"frame": round(t * fps), "note": m["note"]})
+    # chapters (video essays): a range with "chapter": "Cap 1: Introducción" starts a chapter
+    chapters, rec, seen = [], 0, set()
+    for c in clips:
+        title = c["range"].get("chapter")
+        if title and id(c["range"]) not in seen:
+            seen.add(id(c["range"]))
+            markers.append({"frame": c["in"], "note": f"CHAPTER: {title}", "chapter": True})
+            chapters.append((float(rec / fps), title))
+        rec += c["out"] - c["in"]
     name = plan["name"]
     out = Path(a.out) if a.out else (base if base.name.lower() == "timeline" else default_timeline_dir(src))
     out.mkdir(parents=True, exist_ok=True)          # working files (plan, words, report)
@@ -507,6 +516,11 @@ def cmd_export(a):
     write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link)
     write_xmeml(name, link, media, clips, markers, ed / f"{name}.premiere.xml", overlay_link)
     write_srt(lines, ed / f"{name}.srt")
+    if chapters:                                   # YouTube chapter list, paste into the description
+        if chapters[0][0] > 0.5: chapters.insert(0, (0.0, "Intro"))
+        (ed / f"{name}.chapters.txt").write_text(
+            "".join(f"{int(t // 3600)}:{int(t % 3600 // 60):02}:{int(t % 60):02} {title}\n" if t >= 3600 else
+                    f"{int(t // 60):02}:{int(t % 60):02} {title}\n" for t, title in chapters), encoding="utf-8")
     if a.preview:
         write_preview(src, clips, fps, ed / f"{name}.srt", ed / f"{name}.preview.mp4", overlay=overlay)
     guide = Path(__file__).resolve().parent / "assets" / "COMO_IMPORTAR.pdf"   # editor guide, copied once
@@ -521,6 +535,8 @@ def cmd_export(a):
     for i, c in enumerate(clips, 1):
         rep.append(f"| {i} | {c['in'] / fps:.2f} | {c['out'] / fps:.2f} | {(c['out'] - c['in']) / fps:.2f} | "
                    f"{words[c['w0']]['text']} | {words[c['w1']]['text']} |")
+    if chapters:
+        rep += ["", "## Chapters", ""] + [f"- {int(t // 60):02}:{int(t % 60):02} {title}" for t, title in chapters]
     rep += ["", "## Text on the timeline", "", " ".join(w["text"] for w in tw), ""]
     if removed:
         rep += ["## Pauses removed", ""] + [f"- {r['from']:.2f}-{r['to']:.2f} ({r['to'] - r['from']:.2f} s) after \"{r['after']}\""

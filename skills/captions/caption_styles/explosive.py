@@ -17,6 +17,8 @@ DEFAULTS = {
     "shadow": {"blur": 12, "offset": [0, 6], "alpha": 0.9}, "stroke": 3,
 }
 
+LANDSCAPE = {"size": 0.14, "y": 0.55, "max_width": 0.7}   # 16:9
+
 def setup(ctx):
     st = ctx.st
     gs = ctx.groups(max_words=2, max_chars=14, pause=0.35, break_on_bold=True, merge_lonely=False)
@@ -30,7 +32,7 @@ def setup(ctx):
 
 def row_bold(ctx, idx, size):
     widths = [ctx.measure(j, kind="bold", size=size) for j in idx]
-    gap = ctx.W * size * ctx.st["word_gap"]
+    gap = ctx.U * size * ctx.st["word_gap"]
     total = sum(widths) + gap * (len(idx) - 1)
     scale = min(1.0, ctx.W * ctx.st["max_width"] / total) if total else 1.0
     xs, x = [], -total / 2

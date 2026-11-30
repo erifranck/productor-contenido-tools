@@ -25,7 +25,7 @@ BASE_STYLE = {
     "name": "prompter",
     "font_variable": None, "axes_bold": {"wght": 900}, "axes_thin": {"wght": 150},
     "font_bold": None, "font_thin": None,
-    "size": 0.085,                 # font size, fraction of frame width
+    "size": 0.085,                 # font size, fraction of the frame's short side
     "y": 0.64,                     # vertical centre of the text, fraction of height
     "max_width": 0.86,
     "upper": False,
@@ -97,12 +97,14 @@ class Ctx:
     """Everything a style needs. Styles only call these methods; they never touch ffmpeg."""
     def __init__(self, words, bold_flags, width, height, fps, st):
         self.words, self.bold, self.W, self.H, self.fps, self.st = words, bold_flags, width, height, fps, st
+        self.U = min(width, height)                # size unit: the short side, same for 9:16 and 16:9
+        self.landscape = width > height
         self._fonts, self._sprites = {}, {}
         self.state = {}                            # styles can keep anything here
 
     # fonts and measuring
     def font(self, kind, size=None):
-        px = int(self.W * (size or self.st["size"]))
+        px = int(self.U * (size or self.st["size"]))
         if (kind, px) not in self._fonts: self._fonts[(kind, px)] = load_font(self.st, kind, px)
         return self._fonts[(kind, px)]
     def kind(self, j): return "bold" if self.bold[j] else "thin"
@@ -163,7 +165,7 @@ class Ctx:
 
     def row(self, idx, size=None, space=0.28, max_width=None):
         """Lay words out on one line: returns (centre-x offsets from the row centre, row scale)."""
-        px = self.W * (size or self.st["size"])
+        px = self.U * (size or self.st["size"])
         widths = [self.measure(j, size=size) for j in idx]
         gap = px * space
         total = sum(widths) + gap * (len(idx) - 1)
@@ -209,7 +211,11 @@ def list_styles():
 def _prepare(words_json, width, height, fps, style, bold):
     style = style or {}
     mod = load_style(style.get("name", "prompter"))
-    st = {**BASE_STYLE, **getattr(mod, "DEFAULTS", {}), **style}
+    st = {**BASE_STYLE, **getattr(mod, "DEFAULTS", {})}
+    if width > height:                             # horizontal (16:9): the style's LANDSCAPE overrides
+        st.update(getattr(mod, "LANDSCAPE", {}))
+    st.update({k: v for k, v in style.items() if k != "landscape"})
+    if width > height: st.update(style.get("landscape", {}))
     if not st.get("font_variable") and not (st.get("font_bold") and st.get("font_thin")):
         sys.exit("captions: set font_variable, or font_bold + font_thin, in the style")
     words = json.loads(Path(words_json).read_text(encoding="utf-8"))["words"]

@@ -44,6 +44,10 @@ Read the whole transcript and list nonsense words with the fix (Spanish streams:
 
 For summaries ("resumen de 1 minuto sobre X"), build hook → body → conclusion/CTA from the best passages anywhere in the stream (ranges can come in any order). The hook is the strongest single claim. Say when the material has no CTA so the user can add one (a text card or a 3 s recording). Put a marker at the start of each part.
 
+**Horizontal and vertical.** The cut keeps the source's size and frame rate (9:16 or 16:9 alike), and captions switch to a horizontal layout on their own (see the captions skill).
+
+**Video essays with chapters.** For a long horizontal video split into sections, give each range a `"chapter"` title (`{"from": 12, "to": 80, "chapter": "Cap 1: Introducción"}`); a chapter can span several ranges, only the first range of each chapter needs the title. Export adds a `CHAPTER: …` marker at each start and writes `Editable/<name>.chapters.txt` (YouTube chapter list, starts at 00:00, paste into the description). Section transitions between chapters are not built yet: they will come from the user's own motion pieces and brand palette in the shared Animations/resources library.
+
 ## 4. Propose the plan, wait for OK
 
 Show the user: sentence ranges with times, the exact text that will be kept, the estimated length, and any dropped middle part. Only export after they approve (they can change ranges by sentence number).

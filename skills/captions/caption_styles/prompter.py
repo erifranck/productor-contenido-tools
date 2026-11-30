@@ -12,6 +12,8 @@ DEFAULTS = {
     "max_words": 4, "max_chars": 22,
 }
 
+LANDSCAPE = {"size": 0.075, "y": 0.83, "max_words": 6, "max_chars": 34, "max_width": 0.8}  # 16:9
+
 def setup(ctx):
     ctx.state["lines"] = ctx.groups(ctx.st["max_words"], ctx.st["max_chars"])
     for L in ctx.state["lines"]:
@@ -40,7 +42,7 @@ def draw(ctx, canvas, t):
     if cur is None: return
     L = lines[cur]
     if t > L["end"] + 1.2 and (cur + 1 >= len(lines) or lines[cur + 1]["start"] - t > 0.3): return
-    base_y, line_h = ctx.H * st["y"], ctx.W * st["size"] * st["line_gap"]
+    base_y, line_h = ctx.H * st["y"], ctx.U * st["size"] * st["line_gap"]
     p = ease_out_back((t - L["start"]) / st["scroll_time"], 1.4)
     q = ease_out((t - L["start"]) / st["scroll_time"])
     if cur > 0 and L["start"] - lines[cur - 1]["end"] < 1.0:          # previous line scrolls up

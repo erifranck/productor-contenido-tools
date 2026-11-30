@@ -29,6 +29,7 @@ No animation library is involved: [Pillow](https://pillow.readthedocs.io/) draws
 
 ```python
 DEFAULTS = {"size": 0.12, "y": 0.6}   # optional: your knobs and their defaults
+LANDSCAPE = {"y": 0.82}               # optional: overrides used on horizontal (16:9) videos
 
 def setup(ctx):                        # optional: runs once, precompute here
     ctx.state["groups"] = ctx.groups(max_words=3)
@@ -46,7 +47,7 @@ def draw(ctx, canvas, t):              # required: draw the frame at t seconds o
 | `ctx.words[j]` | `{"text", "start", "end"}` in seconds on the cut's timeline |
 | `ctx.bold[j]` | True if word j is a key word (the plan's `bold` list) |
 | `ctx.st` | the merged style dict: your `DEFAULTS` + the plan's overrides |
-| `ctx.W`, `ctx.H`, `ctx.fps` | frame size and rate |
+| `ctx.W`, `ctx.H`, `ctx.fps`, `ctx.U`, `ctx.landscape` | frame size and rate; `U` is the short side (size unit), `landscape` is True for 16:9 |
 | `ctx.state` | a dict for anything you want to keep between frames |
 | `ctx.groups(max_words, max_chars, pause, break_on_bold, merge_lonely)` | words grouped into what shows together: `[{"idx": [j...], "start", "end"}]` |
 | `ctx.current(groups, t)` | index of the group on screen at t (or None) |
