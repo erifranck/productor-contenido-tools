@@ -42,7 +42,7 @@ Read the whole transcript and list nonsense words with the fix (Spanish streams:
    - Stay within about 15% of the target length after pause removal (sentence length is in the listing).
    - If the topic appears more than once in the stream, show the user the 2-3 best options instead of choosing silently.
 
-For summaries ("resumen de 1 minuto sobre X"), build hook → body → conclusion/CTA from the best passages anywhere in the stream (ranges can come in any order). The hook is the strongest single claim. Say when the material has no CTA so the user can add one (a text card or a 3 s recording). Put a marker at the start of each part.
+**Rule for every social media cut** (vertical shorts, reels, summaries, any "video de X minutos sobre Y"): always define **hook → body → conclusion or call to action**, and show these three parts with their text and times in the plan. Use a CTA only when the speaker actually says one; otherwise end on a conclusion. Build them from the best passages anywhere in the stream (ranges can come in any order). The hook is the strongest single claim. Say when the material has no CTA so the user can add one (a text card or a 3 s recording). Put a marker at the start of each part.
 
 **Horizontal and vertical.** The cut keeps the source's size and frame rate (9:16 or 16:9 alike), and captions switch to a horizontal layout on their own (see the captions skill).
 
