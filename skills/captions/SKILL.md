@@ -38,6 +38,7 @@ Captions are rendered by `captions.py` (this folder; installed copy in `~/clip-s
 Pick with `style.name`; `python3 captions.py --list` shows what exists. Each style is a file in `caption_styles/` (see its README to add one).
 - `prompter`: teleprompter scroll, upcoming words dimmed, bounce + accent on the spoken word. Talking, explaining.
 - `explosive`: 1-2 huge words, all caps, elastic pop, shake and tilt; key words get their own beat in `bold_color`. Hooks, punchlines, fast edits.
+- `behind`: huge words at head height that pass behind the speaker. Use `"behind": true` in the plan's captions (clip-cutter skill, step 5c): it also renders the speaker cutout on V3.
 
 Before a full render, check a style with stills: `python3 captions.py <words.json> /tmp/s.png --size 540x960 --stills 0.5,1,2,3 --style s.json --bold b.json`.
 

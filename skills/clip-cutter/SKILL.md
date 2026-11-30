@@ -76,6 +76,38 @@ Ranges take sentence ids (`from`/`to`) or word indices (`w0`/`w1`, from `sentenc
 python3 ~/clip-sorter/clip_cutter.py export "<Project>/Timeline/<name>.plan.json" --preview
 ```
 
+## 5b. Punch-in zooms (optional)
+
+For talking-to-camera footage, jump cuts look organic when the framing changes at each cut. Add to the plan:
+
+```json
+"zoom": {"scale": 1.2}
+```
+
+At every cut the framing alternates wide (100%) and tight (120%), zoomed around the speaker's face so the face stays put and the frame stays filled. Each clip gets it as a Zoom / Position on V1 (Resolve Inspector > Transform), so the editor can change or remove any of them. Only camera shots zoom: a clip counts as camera when a face at least `min_face` (default 0.15) of the frame height shows in most sampled frames; screen shares, a small webcam box in a stream layout, or no face keep 100% and restart the wide/tight pattern. Knobs: `levels` (e.g. `[1.0, 1.15, 1.3]` to cycle three framings), `min_face`, `headroom`, `samples`. Per range, `"zoom": false` turns it off and `"zoom": 1.3` forces a level (also on a screen-share clip).
+
+Needs `vision.py` next to this script and `python3 -m pip install mediapipe`. The two models (Google MediaPipe face detector and selfie segmenter, ~250 KB each, Apache-2.0, CPU) download once to `~/clip-sorter/models/`.
+
+## 5c. Behind-you captions (optional)
+
+Words pass behind the speaker. Add `"behind": true` to the plan's `captions`:
+
+```json
+"captions": {"behind": true, "style": {"font_bold": "...", "font_thin": "..."}, "bold": ["IA", "ritmo"]}
+```
+
+This picks the `behind` caption style (big words, 1-2 at a time) at the speaker's head height (found by the face detector; set `style.y` to override, or `zoom.behind_lift` to move it), and renders `Editable/<name>.cutout.mov`: the speaker cut out over transparency, which goes on **V3 above the captions on V2**, piece by piece with the same zoom as each V1 clip. Resolve free has no Magic Mask; this clip replaces it. Optional `captions.cutout`: `region` `[x, y, w, h]` (0-1) to cut out only part of the frame (the webcam box of a stream layout), `codec: "hevc"` for a ~30x smaller file on a Mac (HEVC with alpha; the default PNG-in-MOV works everywhere but is ~2-3 GB a minute at 720p60), `feather`, `choke`, `smooth`, `low`/`high` for the mask edge.
+
+## 5d. Approve with stills first
+
+Before a full export (the cutout takes a few minutes), show the user finished-looking frames:
+
+```
+python3 ~/clip-sorter/clip_cutter.py stills "<Project>/Timeline/<name>.plan.json" --out "<Project>/Timeline/<name>.stills.png"
+```
+
+It draws, just after the first cuts, the frame as the timeline will show it: V1 with its zoom, captions, and the cutout on top, labelled with time, clip and zoom. `--at 1.5,8,20` picks times on the cut. Look at it yourself, then send it; export only after the user approves (they may ask for a different zoom level, caption height, or style).
+
 ## 6. Check, then report
 
 Read `<name>.md`: the length, the first and last words of each clip, and the text on the timeline. If the text starts or ends mid-idea, or the length is far from the target, fix the plan and export again. Then tell the user:
@@ -84,5 +116,6 @@ Read `<name>.md`: the length, the first and last words of each clip, and the tex
 - The captions clip is PNG-in-MOV so Resolve keeps its transparency (ffmpeg's ProRes 4444 showed a black background). If it still shows black, the fix is **Clip Attributes > Video > Alpha Mode: Straight** (it's in the editor guide).
 - How to open it: **Resolve**: File > Import > Timeline > `Editable/<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
 - `<name>.words.json` is the input for the captions step.
+- With zoom: which clips zoomed (the report's Framing table). With behind captions: `<name>.cutout.mov` is on V3; if the editor moves or retimes a V1 clip, the V3 piece above it must move too (select both).
 
 Never edit or move files in `Clips/`. Two output folders: `Timeline/` holds the working files (plan, word timings, report) and may stay out of sight; `Editable/` holds what the editor opens (`.fcpxml`, `.premiere.xml`, `.srt`, `.captions.mov`, `.preview.mp4`) and must be a normal visible folder. `clip_cutter.py export` creates `Editable/` that way on the user's computer (it clears any hidden flag). If files were copied over with a remote file tool instead, check `Editable/` shows in Finder / Explorer (`chflags nohidden` on macOS) and give the user the exact path.

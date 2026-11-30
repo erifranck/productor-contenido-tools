@@ -5,7 +5,7 @@ $Src = Join-Path $PSScriptRoot 'skills'
 New-Item -ItemType Directory -Force -Path $Dst, (Join-Path $Dst 'caption_styles'), (Join-Path $Dst 'fonts') | Out-Null
 Copy-Item (Join-Path $Src 'clip-sorter\clip_sorter.py') $Dst
 Copy-Item (Join-Path $Src 'clip-review\review.py'), (Join-Path $Src 'clip-review\review.html'), (Join-Path $Src 'clip-review\Revisar clips.bat') $Dst
-Copy-Item (Join-Path $Src 'clip-cutter\clip_cutter.py'), (Join-Path $Src 'captions\captions.py') $Dst
+Copy-Item (Join-Path $Src 'clip-cutter\clip_cutter.py'), (Join-Path $Src 'clip-cutter\vision.py'), (Join-Path $Src 'captions\captions.py') $Dst
 New-Item -ItemType Directory -Force -Path (Join-Path $Dst 'assets') | Out-Null
 Copy-Item (Join-Path $Src 'clip-cutter\assets\COMO_IMPORTAR.pdf') (Join-Path $Dst 'assets')
 Copy-Item (Join-Path $Src 'captions\caption_styles\*') (Join-Path $Dst 'caption_styles') -Include *.py, README.md
