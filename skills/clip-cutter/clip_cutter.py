@@ -58,6 +58,10 @@ def cmd_transcribe(a):
     dest.write_text(json.dumps({"source": video.name, "language": a.language, "model": a.model,
                                 "duration": round(info.duration, 3), "words": words,
                                 "segments": segments}, ensure_ascii=False, indent=0), encoding="utf-8")
+    # also the plain transcript the review editor and the clip sorter use, unless they exist already
+    if not (out / f"{video.stem}.srt").exists() or a.force:
+        write_srt(segments, out / f"{video.stem}.srt")
+        (out / f"{video.stem}.txt").write_text(" ".join(s["text"] for s in segments) + "\n", encoding="utf-8")
     log(f"Wrote {dest}  ({len(words)} words)"); print(dest)
 
 def default_transcription_dir(video: Path) -> Path:
