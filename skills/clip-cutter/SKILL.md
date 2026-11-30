@@ -76,6 +76,8 @@ python3 ~/clip-sorter/clip_cutter.py export "<Project>/Timeline/<name>.plan.json
 
 Read `<name>.md`: the length, the first and last words of each clip, and the text on the timeline. If the text starts or ends mid-idea, or the length is far from the target, fix the plan and export again. Then tell the user:
 - Length and number of clips, pauses removed.
+- `Editable/COMO_IMPORTAR.pdf` is written on every export: a short Spanish guide for an editor (what each file is, import, relink, alpha, what to edit, where to put the final export). Always mention it; it's what the user forwards to an editor.
+- In Resolve the captions clip needs **Clip Attributes > Video > Alpha Mode: Straight** once after importing the .fcpxml, or it shows a black background (Resolve ignores alpha on clips loaded through FCPXML). Say this every time captions are included.
 - How to open it: **Resolve**: File > Import > Timeline > `Editable/<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
 - `<name>.words.json` is the input for the captions step.
 

@@ -509,6 +509,10 @@ def cmd_export(a):
     write_srt(lines, ed / f"{name}.srt")
     if a.preview:
         write_preview(src, clips, fps, ed / f"{name}.srt", ed / f"{name}.preview.mp4", overlay=overlay)
+    try:                                           # editor guide (Spanish) next to the files
+        import guide_pdf; guide_pdf.build(ed)
+    except Exception as e:
+        log(f"guide PDF not written: {e}")
     total = float(sum(c["out"] - c["in"] for c in clips) / fps)
     rep = [f"# {name}", "", f"- Open in Resolve: `Editable/{name}.fcpxml` (File > Import > Timeline)", f"- Source: `{src.name}` ({media['width']}x{media['height']} @ {float(fps):.3f} fps)",
            f"- Length: **{total:.1f} s** in {len(clips)} clips"
