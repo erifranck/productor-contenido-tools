@@ -304,7 +304,7 @@ def build_clips(plan, words, sents, media, sil, fine=None):
                 clips[-1]["out"] = max(clips[-1]["out"], fo); clips[-1]["w1"] = b
             else:
                 clips.append({"in": fi, "out": fo, "w0": a, "w1": b, "range": r})
-    if tight and sil:                             # pauses Whisper hides inside a word's timing
+    if tight and sil and tight.get("audio_pauses", True):  # pauses Whisper hides inside a word's timing
         clips = split_on_silence(clips, sil, tight, fps, removed)
     for p_, c in zip(clips, clips[1:]):            # never play the same audio twice
         if p_["in"] < c["in"] < p_["out"]:
