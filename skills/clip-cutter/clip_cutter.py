@@ -537,7 +537,7 @@ def cmd_export(a):
            f"- Removed pauses: {len(removed)} ({sum(r['to'] - r['from'] for r in removed):.1f} s)", "",
            "## Clips", "", "| # | Source in | Source out | Length | Starts with | Ends with |", "|---|---|---|---|---|---|"]
     for i, c in enumerate(clips, 1):
-        rep.append(f"| {i} | {c['in'] / fps:.2f} | {c['out'] / fps:.2f} | {(c['out'] - c['in']) / fps:.2f} | "
+        rep.append(f"| {i} | {float(c['in'] / fps):.2f} | {float(c['out'] / fps):.2f} | {float((c['out'] - c['in']) / fps):.2f} | "
                    f"{words[c['w0']]['text']} | {words[c['w1']]['text']} |")
     if chapters:
         rep += ["", "## Chapters", ""] + [f"- {int(t // 60):02}:{int(t % 60):02} {title}" for t, title in chapters]
