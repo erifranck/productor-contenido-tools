@@ -5,7 +5,7 @@ description: Add animated captions (teleprompter scroll, word bounce, color, bol
 
 # Animated captions
 
-Captions are rendered by `captions.py` (this folder; installed copy in `~/clip-sorter/`) into `<name>.captions.mov` (ProRes 4444 with alpha, 30 fps when the cut is 60 fps) and placed on V2 of `<name>.fcpxml` and `<name>.premiere.xml` by `clip_cutter.py export`. The plain `<name>.srt` stays as a fallback the editor can style in Resolve.
+Captions are rendered by `captions.py` (this folder; installed copy in `~/clip-sorter/`) into `<Project>/Editable/<name>.captions.mov` (ProRes 4444 with alpha, 30 fps when the cut is 60 fps) and placed on V2 of `<name>.fcpxml` and `<name>.premiere.xml` by `clip_cutter.py export`. The plain `<name>.srt` stays as a fallback the editor can style in Resolve.
 
 ## Steps
 

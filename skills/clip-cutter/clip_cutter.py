@@ -481,7 +481,10 @@ def cmd_export(a):
         if t is not None: markers.append({"frame": round(t * fps), "note": m["note"]})
     name = plan["name"]
     out = Path(a.out) if a.out else (base if base.name.lower() == "timeline" else default_timeline_dir(src))
-    make_visible_dir(out)
+    out.mkdir(parents=True, exist_ok=True)          # working files (plan, words, report)
+    # files the editor opens go in a visible <Project>/Editable/ folder
+    ed = Path(a.editable) if a.editable else (out.parent if out.name.lower() == "timeline" else out) / "Editable"
+    make_visible_dir(ed)
     tw = timeline_words(clips, words, fps)
     lines = caption_lines(tw, plan.get("caption_words", 5), plan.get("caption_chars", 28))
     link = Path(plan["link_path"]) if plan.get("link_path") else src   # media path on the editing computer
@@ -496,18 +499,18 @@ def cmd_export(a):
         cp = plan["captions"]
         style = cp.get("style", {})
         if isinstance(style, str): style = json.loads((base / style).read_text(encoding="utf-8"))
-        overlay = out / f"{name}.captions.mov"
+        overlay = ed / f"{name}.captions.mov"
         ofps = fps / 2 if fps > 40 else fps          # 30 fps overlay on a 60 fps cut: half the file size
         cap.render(out / f"{name}.words.json", overlay, media["width"], media["height"], float(ofps),
                    float(sum(c["out"] - c["in"] for c in clips) / fps), style, cp.get("bold"))
-        overlay_link = (link.parent.parent / "Timeline" / overlay.name) if plan.get("link_path") else overlay
-    write_fcpxml(name, link, media, clips, markers, out / f"{name}.fcpxml", overlay_link)
-    write_xmeml(name, link, media, clips, markers, out / f"{name}.premiere.xml", overlay_link)
-    write_srt(lines, out / f"{name}.srt")
+        overlay_link = (link.parent.parent / "Editable" / overlay.name) if plan.get("link_path") else overlay
+    write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link)
+    write_xmeml(name, link, media, clips, markers, ed / f"{name}.premiere.xml", overlay_link)
+    write_srt(lines, ed / f"{name}.srt")
     if a.preview:
-        write_preview(src, clips, fps, out / f"{name}.srt", out / f"{name}.preview.mp4", overlay=overlay)
+        write_preview(src, clips, fps, ed / f"{name}.srt", ed / f"{name}.preview.mp4", overlay=overlay)
     total = float(sum(c["out"] - c["in"] for c in clips) / fps)
-    rep = [f"# {name}", "", f"- Source: `{src.name}` ({media['width']}x{media['height']} @ {float(fps):.3f} fps)",
+    rep = [f"# {name}", "", f"- Open in Resolve: `Editable/{name}.fcpxml` (File > Import > Timeline)", f"- Source: `{src.name}` ({media['width']}x{media['height']} @ {float(fps):.3f} fps)",
            f"- Length: **{total:.1f} s** in {len(clips)} clips"
            + (f" (target {plan['target_seconds']} s)" if plan.get("target_seconds") else ""),
            f"- Removed pauses: {len(removed)} ({sum(r['to'] - r['from'] for r in removed):.1f} s)", "",
@@ -520,8 +523,8 @@ def cmd_export(a):
         rep += ["## Pauses removed", ""] + [f"- {r['from']:.2f}-{r['to']:.2f} ({r['to'] - r['from']:.2f} s) after \"{r['after']}\""
                                             for r in removed] + [""]
     (out / f"{name}.md").write_text("\n".join(rep), encoding="utf-8")
-    log(f"{name}: {total:.1f}s, {len(clips)} clips, {len(removed)} pauses removed -> {out}")
-    print(json.dumps({"out": str(out), "seconds": round(total, 2), "clips": len(clips),
+    log(f"{name}: {total:.1f}s, {len(clips)} clips, {len(removed)} pauses removed -> {ed}")
+    print(json.dumps({"out": str(out), "editable": str(ed), "seconds": round(total, 2), "clips": len(clips),
                       "pauses_removed": len(removed)}))
 
 def write_preview(src, clips, fps, srt, dest, height=960, overlay=None):
@@ -577,6 +580,7 @@ def main():
     f.add_argument("--noise-db", type=float)
     e = sp.add_parser("export"); e.add_argument("plan"); e.add_argument("--out")
     e.add_argument("--no-silencedetect", action="store_true")
+    e.add_argument("--editable", help="folder for the files the editor opens (default <Project>/Editable)")
     e.add_argument("--no-captions", action="store_true", help="skip rendering the animated captions clip")
     e.add_argument("--preview", action="store_true", help="also render a small MP4 with captions to check the cut")
     a = p.parse_args()

@@ -76,7 +76,7 @@ python3 ~/clip-sorter/clip_cutter.py export "<Project>/Timeline/<name>.plan.json
 
 Read `<name>.md`: the length, the first and last words of each clip, and the text on the timeline. If the text starts or ends mid-idea, or the length is far from the target, fix the plan and export again. Then tell the user:
 - Length and number of clips, pauses removed.
-- How to open it: **Resolve**: File > Import > Timeline > `<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
+- How to open it: **Resolve**: File > Import > Timeline > `Editable/<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
 - `<name>.words.json` is the input for the captions step.
 
-Never edit or move files in `Clips/`. Everything goes in `Timeline/`, which must be a normal visible folder: let `clip_cutter.py export` create it on the user's computer (it clears any hidden flag and sets normal permissions). If files were copied over with a remote file tool instead, check the folder shows in Finder / Explorer (`chflags nohidden` on macOS) and give the user the exact path.
+Never edit or move files in `Clips/`. Two output folders: `Timeline/` holds the working files (plan, word timings, report) and may stay out of sight; `Editable/` holds what the editor opens (`.fcpxml`, `.premiere.xml`, `.srt`, `.captions.mov`, `.preview.mp4`) and must be a normal visible folder. `clip_cutter.py export` creates `Editable/` that way on the user's computer (it clears any hidden flag). If files were copied over with a remote file tool instead, check `Editable/` shows in Finder / Explorer (`chflags nohidden` on macOS) and give the user the exact path.
