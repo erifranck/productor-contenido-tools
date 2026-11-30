@@ -273,7 +273,7 @@ def resolve_range(r, sents):
 def build_clips(plan, words, sents, media, sil, fine=None):
     fps = media["fps"]
     pad = plan.get("pad", 0.12)
-    tight = plan.get("tighten")                    # {"max_gap": 0.6, "keep": 0.25}
+    tight = plan.get("tighten")                    # {"max_gap": 0.45, "keep": 0.2}
     snap = lambda t: round(t * fps)                 # seconds -> frame
     clips, removed = [], []
     for r in plan["ranges"]:
@@ -283,12 +283,12 @@ def build_clips(plan, words, sents, media, sil, fine=None):
         if tight:
             for k in range(w0, w1):
                 gap = words[k + 1]["start"] - words[k]["end"]
-                if gap > tight.get("max_gap", 0.6) and confirmed(words[k]["end"], words[k + 1]["start"], sil):
+                if gap > tight.get("max_gap", 0.45) and confirmed(words[k]["end"], words[k + 1]["start"], sil):
                     pieces.append((start, k)); start = k + 1
                     removed.append({"from": words[k]["end"], "to": words[k + 1]["start"],
                                     "after": words[k]["text"]})
         pieces.append((start, w1))
-        keep = (tight or {}).get("keep", 0.25) / 2
+        keep = (tight or {}).get("keep", 0.2) / 2
         for n, (a, b) in enumerate(pieces):
             lead = pad if n == 0 else keep
             tail = pad if n == len(pieces) - 1 else keep
@@ -304,10 +304,29 @@ def build_clips(plan, words, sents, media, sil, fine=None):
                 clips[-1]["out"] = max(clips[-1]["out"], fo); clips[-1]["w1"] = b
             else:
                 clips.append({"in": fi, "out": fo, "w0": a, "w1": b, "range": r})
+    if tight and sil:                             # pauses Whisper hides inside a word's timing
+        clips = split_on_silence(clips, sil, tight, fps, removed)
     for p_, c in zip(clips, clips[1:]):            # never play the same audio twice
         if p_["in"] < c["in"] < p_["out"]:
             mid = (c["in"] + p_["out"]) // 2; p_["out"], c["in"] = mid, mid
     return clips, removed
+
+def split_on_silence(clips, sil, tight, fps, removed):
+    """Cut every pause the audio shows inside a clip, even when Whisper stretched a word over it
+    (live recordings often time a word as 2-3 s long while you click around). Keeps `keep` s of air."""
+    max_gap, half = tight.get("max_gap", 0.45), tight.get("keep", 0.2) / 2
+    out = []
+    for c in clips:
+        t_in, t_out = float(c["in"] / fps), float(c["out"] / fps)
+        cuts = [(s, e) for s, e in sil if e - s > max_gap and s > t_in + 0.05 and e < t_out - 0.05]
+        if not cuts: out.append(c); continue
+        a = t_in
+        for s, e in cuts:
+            out.append(dict(c, **{"in": round(a * fps) if a != t_in else c["in"], "out": round((s + half) * fps)}))
+            removed.append({"from": round(s, 2), "to": round(e, 2), "after": "(pausa en el audio)"})
+            a = e - half
+        out.append(dict(c, **{"in": round(a * fps)}))
+    return [c for c in out if c["out"] - c["in"] >= 2]
 
 def snap_to_quiet(t, sil, side, reach=0.6):
     """Move a cut into a quiet stretch so it never lands on sound. A clip's start moves back to the
@@ -329,13 +348,15 @@ def confirmed(a, b, sil):
 
 # ---------------------------------------------------------------- captions
 def timeline_words(clips, words, fps):
-    out, rec = [], 0
+    out, rec, seen = [], 0, set()
     for c in clips:
         t_in, t_out = float(c["in"] / fps), float(c["out"] / fps)
         base = float(rec / fps)
-        for w in words[c["w0"]: c["w1"] + 1]:
+        for k in range(c["w0"], c["w1"] + 1):
+            w = words[k]
             s, e = max(w["start"], t_in), min(w["end"], t_out)
-            if e > s:
+            if e > s and (k, id(c["range"])) not in seen:  # a word split by a pause shows once
+                seen.add((k, id(c["range"])))
                 out.append({"text": w["text"], "start": round(base + s - t_in, 3), "end": round(base + e - t_in, 3)})
         rec += c["out"] - c["in"]
     return out
