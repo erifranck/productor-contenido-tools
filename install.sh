@@ -7,7 +7,8 @@ DST="${1:-$HOME/clip-sorter}"
 mkdir -p "$DST"
 cp "$SRC"/clip-sorter/clip_sorter.py "$DST"/
 cp "$SRC"/clip-review/review.py "$SRC"/clip-review/review.html "$SRC"/clip-review/"Revisar clips.command" "$DST"/
-cp "$SRC"/clip-cutter/clip_cutter.py "$SRC"/clip-cutter/guide_pdf.py "$SRC"/captions/captions.py "$DST"/
+cp "$SRC"/clip-cutter/clip_cutter.py "$SRC"/captions/captions.py "$DST"/
+mkdir -p "$DST"/assets && cp "$SRC"/clip-cutter/assets/COMO_IMPORTAR.pdf "$DST"/assets/
 mkdir -p "$DST"/caption_styles "$DST"/fonts
 cp "$SRC"/captions/caption_styles/*.py "$SRC"/captions/caption_styles/README.md "$DST"/caption_styles/
 cp "$SRC"/captions/fonts/* "$DST"/fonts/

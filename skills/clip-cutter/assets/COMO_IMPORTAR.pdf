@@ -1,0 +1,95 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 4609 >>
+stream
+BT 0.1 0.1 0.12 rg /F2 18 Tf 56.0 786.0 Td (Cómo abrir los archivos editables en DaVinci Resolve) Tj ET
+BT 0.4 0.4 0.45 rg /F1 11 Tf 56.0 759.7 Td (Guía para editores · carpeta Editable de cada proyecto) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 730.9 Td (Qué hay en la carpeta Editable) Tj ET
+BT 0.1 0.1 0.12 rg /F2 10.5 Tf 64.0 709.3 Td (• <nombre>.fcpxml) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 694.1 Td (Línea de tiempo para DaVinci Resolve: cortes reales sobre el video original, todos) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 680.0 Td (recortables, con marcadores.) Tj ET
+BT 0.1 0.1 0.12 rg /F2 10.5 Tf 64.0 662.8 Td (• <nombre>.captions.mov) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 647.6 Td (Subtítulos animados con transparencia \(van en la pista V2\).) Tj ET
+BT 0.1 0.1 0.12 rg /F2 10.5 Tf 64.0 630.4 Td (• <nombre>.srt) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 615.3 Td (Subtítulos de texto simples, por si prefieres los de Resolve.) Tj ET
+BT 0.1 0.1 0.12 rg /F2 10.5 Tf 64.0 598.1 Td (• <nombre>.premiere.xml) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 582.9 Td (La misma línea de tiempo para Adobe Premiere.) Tj ET
+BT 0.1 0.1 0.12 rg /F2 10.5 Tf 64.0 565.7 Td (• <nombre>.preview.mp4) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 76.0 550.6 Td (Vista previa para ver el corte sin abrir nada.) Tj ET
+BT 0.4 0.4 0.45 rg /F1 9.5 Tf 56.0 533.4 Td (Si hay varias versiones \(_v2, _v3...\), usa la de número más alto salvo que te indiquen otra.) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 508.6 Td (1. Importar la línea de tiempo) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 487.0 Td (–  Abre DaVinci Resolve y crea un proyecto nuevo \(o abre el tuyo\).) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 469.8 Td (–  Menú File > Import > Timeline... y elige el archivo .fcpxml de esta carpeta.) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 452.7 Td (–  En la ventana que aparece deja marcado "Automatically import source clips into media) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 438.5 Td (pool" y acepta. Si Resolve pregunta por la configuración de la línea de tiempo, usa la del) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 424.3 Td (archivo \(vertical, mismo tamaño y fps\).) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 407.1 Td (–  Si los clips salen en rojo \(Media Offline\): en el Media Pool selecciona los clips, clic) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 393.0 Td (derecho > Relink Selected Clips... y elige la carpeta Clips del proyecto para el video, y) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 378.8 Td (esta carpeta Editable para el archivo .captions.mov.) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 353.6 Td (2. Activar la transparencia de los subtítulos \(importante\)) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 332.1 Td (Al importar desde .fcpxml, Resolve a veces ignora el canal alfa y los subtítulos tapan el) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 56.0 317.9 Td (video con fondo negro. Se arregla una sola vez:) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 299.7 Td (–  En el Media Pool, clic derecho sobre el clip .captions.mov > Clip Attributes...) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 282.5 Td (–  Pestaña Video > Alpha Mode: elige "Straight" \(si no cambia nada, prueba) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 268.4 Td ("Premultiplied"\).) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 251.2 Td (–  OK. El fondo negro desaparece y se ve el video debajo.) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 226.0 Td (3. Qué puedes editar) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 204.5 Td (–  V1 / A1: el video cortado. Cada corte es un clip normal: arrastra sus bordes para) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 190.3 Td (recuperar o quitar material \(las pausas quitadas siguen en el archivo original\).) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 173.1 Td (–  V2: los subtítulos animados son un solo clip. Puedes moverlo, recortarlo o desactivar) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 158.9 Td (la pista \(clic en el ojo/candado de V2\) si prefieres otros subtítulos.) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 141.8 Td (–  Subtítulos de texto: arrastra el .srt del Media Pool a la línea de tiempo para crear) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 127.6 Td (una pista de subtítulos que se puede editar y estilizar en el Inspector.) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 110.4 Td (–  Marcadores: indican las partes del video \(gancho, cuerpo, conclusión\) o notas como) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 96.2 Td (dónde va B-roll.) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 79.1 Td (–  Coloca tus gráficos, B-roll, música y efectos en pistas nuevas \(V3, A2...\) para no) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 1060 >>
+stream
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 786.0 Td (tocar el corte base.) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 760.8 Td (4. Adobe Premiere \(opcional\)) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 739.3 Td (File > Import y elige el .premiere.xml. Si los subtítulos tapan el video: clic derecho en) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 725.1 Td (el clip .captions.mov > Modify > Interpret Footage > Alpha Channel: marca "Interpret As) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 710.9 Td (Straight".) Tj ET
+BT 0.05 0.35 0.75 rg /F2 13 Tf 56.0 688.8 Td (5. Al terminar) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 667.2 Td (Exporta desde la página Deliver en vertical \(por ejemplo 1080x1920, H.264\) y guarda el) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 653.0 Td (video final en la carpeta raíz del proyecto como <Proyecto>_v1.mp4, _v2.mp4... No muevas) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 638.9 Td (ni renombres los archivos de Clips ni de esta carpeta: la línea de tiempo los busca por su) Tj ET
+BT 0.1 0.1 0.12 rg /F1 10.5 Tf 64.0 624.7 Td (ruta.) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000320 00000 n 
+0000004981 00000 n 
+0000005117 00000 n 
+0000006229 00000 n 
+trailer << /Size 9 /Root 1 0 R >>
+startxref
+6365
+%%EOF
