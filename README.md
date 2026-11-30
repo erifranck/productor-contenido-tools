@@ -11,7 +11,7 @@ skills/
 ├── clip-review/         fix transcripts and descriptions next to the video (review.py)
 ├── clip-cutter/         topic → Resolve/Premiere timeline, pauses removed (clip_cutter.py)
 └── captions/            animated caption overlay on V2 (captions.py + caption_styles/ + fonts/)
-docs/                    workflow, Drive snapshot, research notes
+docs/                    workflow (incl. tested editing flow), backlog, Drive snapshot, research notes
 install.sh / install.ps1 copy the scripts into ~/clip-sorter on a computer
 ```
 
@@ -52,7 +52,9 @@ Then follow [SETUP.md](skills/clip-sorter/SETUP.md) once per computer (venv, `pi
 - Animated captions on V2, prompter and explosive styles, with a guide for writing new ones.
 - Notion tracker rules and naming convention (producer-pipeline).
 
-**Pending**
+**Pending** (full spec for each item in [docs/backlog.md](docs/backlog.md))
+- Section transitions on hold until the brand palette and frame-by-frame animations arrive.
+- Punch-in zooms and behind-you captions ([PR #1](https://github.com/erifranck/productor-contenido-tools/pull/1)) not yet tested in Resolve.
 - First full `scan` → `push` run on real recordings from the inbox.
 - Open the exported FCPXML in a real DaVinci Resolve and confirm relinking (so far checked with OpenTimelineIO).
 - Standalone `silence-cut` command; later `my-styles`, `chroma-transitions`, `text-behind`, `motion` (see the [clip-cutter README](skills/clip-cutter/README.md)).

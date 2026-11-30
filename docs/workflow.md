@@ -169,12 +169,56 @@ Task commands:
 | `priority X 1` | Moves X to the top of the list |
 | `status` | Shows every project's state, editor and next action |
 
+## Editing a recording into a cut (tested 2026-11-30)
+
+This is the flow actually used on 2026-11-30 with the Mac mini, on `~/ClipStaging/_Sin nombre/` (Segmento 1, 33 min, and Segmento 2, 13 min). It produced three cuts: `2026-11-30_IAenAnimacion_v3` (1:19), `2026-11-30_ComfyUI_CleanColor` (1:41) and `2026-11-30_Etica_ModelosAbiertos` (1:44). Agents should follow it step by step. Commands are in [clip-cutter/SKILL.md](../skills/clip-cutter/SKILL.md) and [captions/SKILL.md](../skills/captions/SKILL.md); pending improvements are in [backlog.md](backlog.md).
+
+### Steps
+
+1. **Drop the clip.** The person puts the recording in `<Project>/Clips/` (or the inbox, then the clip sorter files it). If they rename a clip that was already processed (here `Record_2026-11-25-20-10-30_000.mp4` became `Segmento 2.mp4`), rename every derived file to match instead of redoing work: transcript (`.srt`, `.txt`, `.words.json`), backups in `Transcription/.originals/`, descriptions, plans in `Timeline/`, and the media paths inside exported `.fcpxml` / `.premiere.xml`.
+
+2. **Transcribe with Whisper on the person's computer.**
+   ```
+   cd ~/clip-sorter && .venv/bin/python clip_cutter.py transcribe ~/ClipStaging/"<Project>"/Clips/"<clip>.mp4" --model small --language es
+   ```
+   This writes `Transcription/<clip>.words.json` (word timings), `.srt` and `.txt` (33 min took 186 s). Whisper is faster-whisper in `~/clip-sorter/.venv`, not Ollama (Ollama only runs the vision model). A cloud session cannot download the model, so run it through a session on the device rather than asking the person to type it. If Whisper truly can't run, `from-srt` estimates word timings and the report must say so.
+
+3. **Agent fix pass, shown before saving.** Read the whole transcript and list Whisper mistakes with a fix, split into two groups:
+   - **Sure** (applied): e.g. "la ella" / "la ya" / "la hija" → "la IA", "50-70 TI" → "5070 Ti", "taída" → "tie down", product and proper names.
+   - **Guess** (check): anything uncertain, with the timestamp and a note, e.g. "Pick, Pick, True, Free" (the person said "picture 1, picture 2, picture 3").
+
+   Put the list where the person can comment line by line (a doc, or the `<clip>.fixes.md` file), and open the reviewer (`review.py`, http://127.0.0.1:8765) in their browser if they ask for it so they can check against the video. Save nothing until they approve. Then write the fixed `.srt`, `.txt` and `.words.json` (word timings unchanged) with the originals in `Transcription/.originals/` named `before-fixes-<date>`. Segmento 2 had 46 fixes, Segmento 1 had 87 (74 sure, 13 guesses).
+
+4. **Topic-based cut plan.** From the person's topic and maximum length (e.g. "how the ComfyUI workflow for clean and color works, max 2 min"), find the passages with `clip_cutter.py sentences --search` and read them in context. Every social cut has **hook → body → conclusion or CTA**: the hook is the strongest single claim, the body steps carry the explanation, and a CTA is used only if the speaker says one (otherwise say so, so they can add a text card). Show each part with its timestamp, length and the exact quoted text, plus the estimated total.
+
+5. **Approval before render.** Wait for an explicit OK on the plan. A question like "is the export running?" is not approval. The person may adjust it ("do I say something before X?", "add the part where I explain the argument").
+
+6. **Export.** Write `Timeline/<name>.plan.json` and run `clip_cutter.py export ... --preview` with prompter captions. `Editable/` receives what the editor opens:
+   - `<name>.fcpxml` (Resolve: File > Import > Timeline), `<name>.premiere.xml`
+   - `<name>.captions.mov` (PNG-in-MOV with alpha, on V2)
+   - `<name>.srt`, `<name>.preview.mp4`, `COMO_IMPORTAR.pdf` (static editor guide copied once)
+
+   Markers sit at the hook, each body step and the conclusion. `Timeline/` keeps the plan, word timings and report.
+
+7. **Review and iterate.** Send the preview and fix what the person points out, then re-export. Two kinds of change came up today:
+   - **Missing context.** A line referred to something the cut had dropped ("El argumento se abriría…" with no argument before it). Add the earlier passage that sets it up (the "AI bro" argument at 5:51), add a marker, re-export.
+   - **Silences.** "I want to avoid the silences": pause removal now also listens to the audio, because Whisper sometimes stretches a word over a pause (one "workflow" lasted 2.7 s). Any pause over **0.45 s** heard in the audio or seen between words is cut down to **0.2 s** (`"tighten": {"max_gap": 0.45, "keep": 0.2}`, now the default). Each removed pause is a real cut, so the editor can open it again in Resolve. This took the two Segmento 1 cuts from 1:57 to 1:44 and 1:41.
+
+### Lessons learned
+
+- **Never render before the person approves the plan.** On 2026-11-30 an export was started after the person only asked "export is running?"; it had to be stopped. Ask, wait, then render.
+- **Plan in the order the person explains things.** For a "how it works" cut, follow the sequence of the explanation in the recording (my computer renders it → Minimax template → extra nodes → tie down as reference → …), not the order of the strongest quotes. A first plan that jumped around was rejected for not explaining smoothly.
+- **Check that every reference has its setup.** If a kept line points to something ("that argument", "this node"), the passage that introduces it must be in the cut.
+- **Keep the person's wording for fixes.** When they correct a guess, use their text exactly.
+- **Run device work on the device.** Whisper, the reviewer and folder creation all belong on the person's computer; folders made through remote file tools show up hidden in Finder.
+- **Resolve and alpha.** Captions must be PNG-in-MOV (or QuickTime Animation). Resolve showed ffmpeg's ProRes 4444 alpha as black.
+
 ## Rules and open questions
 
 - Editors only work inside their own `Proyecto_Y_Editor` folder and never move project folders themselves; they tell you when a cut is ready.
 - Final exports go in the project folder root as `X_v1.mp4`, `X_v2.mp4`, so Review always shows the latest version.
 - Create projects with `create project X` rather than by hand. Drive lets Claude move folders it created, but it can refuse to move folders made by hand, which you would then move yourself.
 
-* [ ] Claude could not see the shared Drive folder yet (it returned not found). Check that the Google Drive connector is signed in with the account that owns it, then Claude will check the current structure.
+* [x] Drive access works (the connector had been signed in with another account). The root is "Proyectos para Editores".
 * [ ] Confirm Review and Done as separate root folders, or keep finished projects inside each editor's folder.
-* [ ] Confirm the Whisper model (`medium`) and language (`es`), or tell Claude which you use.
+* [ ] Confirm the Whisper model and language. The 2026-11-30 test used `small` and `es` through `clip_cutter.py transcribe`; the scripts above still say `medium`.
