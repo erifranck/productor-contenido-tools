@@ -226,7 +226,7 @@ def _prepare(words_json, width, height, fps, style, bold):
 
 def render(words_json, out, width, height, fps, duration, style=None, bold=None):
     mod, ctx = _prepare(words_json, width, height, fps, style, bold)
-    n = int(round(duration * fps))
+    n = int(math.ceil(duration * fps - 1e-6))  # never shorter than the timeline: Resolve fails reading past the end
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba",
            "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
            # PNG inside .mov: DaVinci Resolve reads its alpha; it ignored the alpha of ffmpeg's ProRes 4444
