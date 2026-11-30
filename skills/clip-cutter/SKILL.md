@@ -79,4 +79,4 @@ Read `<name>.md`: the length, the first and last words of each clip, and the tex
 - How to open it: **Resolve**: File > Import > Timeline > `<name>.fcpxml` (relink to `Clips/` if asked), then import `<name>.srt` into the Media Pool and drag it onto the timeline for the subtitle track. **Premiere**: File > Import > `<name>.premiere.xml`.
 - `<name>.words.json` is the input for the captions step.
 
-Never edit or move files in `Clips/`. Everything goes in `Timeline/`.
+Never edit or move files in `Clips/`. Everything goes in `Timeline/`, which must be a normal visible folder: let `clip_cutter.py export` create it on the user's computer (it clears any hidden flag and sets normal permissions). If files were copied over with a remote file tool instead, check the folder shows in Finder / Explorer (`chflags nohidden` on macOS) and give the user the exact path.

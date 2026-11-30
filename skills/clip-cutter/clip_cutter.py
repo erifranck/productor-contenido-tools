@@ -37,7 +37,7 @@ def cmd_transcribe(a):
         sys.exit("faster-whisper not found:  pip install faster-whisper")
     video = Path(a.video).resolve()
     out = Path(a.out) if a.out else default_transcription_dir(video)
-    out.mkdir(parents=True, exist_ok=True)
+    make_visible_dir(out)
     dest = out / f"{video.stem}.words.json"
     if dest.exists() and not a.force:
         log(f"Already transcribed: {dest}  (use --force to redo)"); print(dest); return
@@ -481,7 +481,7 @@ def cmd_export(a):
         if t is not None: markers.append({"frame": round(t * fps), "note": m["note"]})
     name = plan["name"]
     out = Path(a.out) if a.out else (base if base.name.lower() == "timeline" else default_timeline_dir(src))
-    out.mkdir(parents=True, exist_ok=True)
+    make_visible_dir(out)
     tw = timeline_words(clips, words, fps)
     lines = caption_lines(tw, plan.get("caption_words", 5), plan.get("caption_chars", 28))
     link = Path(plan["link_path"]) if plan.get("link_path") else src   # media path on the editing computer
@@ -545,6 +545,16 @@ def write_preview(src, clips, fps, srt, dest, height=960, overlay=None):
                         "-map", "[ov]", "-map", "[ca]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
                         "-c:a", "aac", "-b:a", "128k", str(dest)], capture_output=True, text=True)
     log(f"preview -> {dest}" if r.returncode == 0 else f"preview failed ({r.returncode}): {r.stderr[-400:]}")
+
+def make_visible_dir(d: Path):
+    """Create the output folder as a normal folder the editor can see in Finder / Explorer."""
+    d.mkdir(parents=True, exist_ok=True)
+    try: d.chmod(0o755)
+    except OSError: pass
+    if sys.platform == "darwin":                  # clear a Finder "hidden" flag if one was set
+        subprocess.run(["chflags", "nohidden", str(d)], capture_output=True)
+    elif sys.platform == "win32":
+        subprocess.run(["attrib", "-h", str(d)], capture_output=True)
 
 def default_timeline_dir(src: Path) -> Path:
     if src.parent.name.lower() in ("clips", "b-roll"):
