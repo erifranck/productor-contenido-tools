@@ -48,10 +48,54 @@
   kbd { font:11px ui-monospace, monospace; border:1px solid var(--line); border-radius:3px; padding:0 4px; }
   .empty { padding:30px; color:var(--muted); }
   .clipmark { color:var(--ok); }
+  /* caption animation editor */
+  body.anim main { display:none; }
+  body.anim .clipctl { display:none; }
+  #anim { display:none; flex:1; min-height:0; grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr); }
+  body.anim #anim { display:grid; }
+  #animLeft { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:12px 16px 40px; }
+  #animRight { overflow:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .presets { display:flex; flex-direction:column; gap:2px; margin-bottom:10px; }
+  .presets h4, .pgroup h4 { margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; }
+  .pitem { display:flex; gap:8px; align-items:baseline; padding:5px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent; }
+  .pitem:hover { border-color:var(--line); }
+  .pitem.on { background:var(--hl); border-color:var(--accent); }
+  .pitem .pn { font-weight:600; }
+  .pitem .pd { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .styledoc { color:var(--muted); font-size:12px; margin:4px 0 8px; white-space:pre-wrap; }
+  .field { display:grid; grid-template-columns: 1fr minmax(150px, 210px) 22px; gap:8px; align-items:center; padding:3px 0; }
+  .field label { font-size:13px; }
+  .field.changed label { color:var(--warn); font-weight:600; }
+  .field .in { display:flex; gap:6px; align-items:center; }
+  .field input[type=range] { flex:1; min-width:60px; }
+  .field input[type=number] { width:64px; }
+  .field input[type=text], .field input[type=number], #animRight input[type=text], #animRight textarea { font:inherit; font-size:13px; padding:2px 5px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink); }
+  .field input[type=text] { width:100%; }
+  .field input[type=color] { width:34px; height:24px; padding:0; border:1px solid var(--line); border-radius:4px; background:none; }
+  .field .reset { visibility:hidden; padding:0 4px; font-size:12px; }
+  .field.changed .reset { visibility:visible; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:none; border-radius:0; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  #pv { position:relative; background:#3a3a42 center/cover no-repeat; border-radius:8px; overflow:hidden; align-self:center; max-width:100%; }
+  #pv.p { aspect-ratio:9/16; height:min(60vh, 640px); }
+  #pv.l { aspect-ratio:16/9; width:100%; }
+  #pv img { position:absolute; inset:0; width:100%; height:100%; }
+  #pvMsg { position:absolute; left:8px; bottom:6px; color:#fff; font-size:12px; text-shadow:0 1px 2px #000; }
+  #animRight textarea { width:100%; resize:vertical; }
+  .savebox { border:1px solid var(--line); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px; background:var(--panel); }
+  .savebox .r { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .savebox input[type=text] { flex:1; min-width:120px; }
+  code.snip { display:block; font-size:12px; padding:6px 8px; background:var(--bg); border-radius:4px; white-space:pre-wrap; word-break:break-all; }
+  .clipctl { display:contents; }
+  .anim-only { display:none; }
+  body.anim .anim-only { display:block; }
+  .help.dirty { color:var(--warn); }
 </style>
 </head>
 <body>
 <header>
+  <span class="clipctl">
   <select id="proj"></select>
   <select id="clip"></select>
   <button id="prev" title="Clip anterior">◀</button><button id="next" title="Clip siguiente">▶</button>
@@ -60,6 +104,9 @@
   <label><input type="checkbox" id="okD"> Descripción revisada</label>
   <span id="status"></span>
   <button id="save" class="primary" title="Guarda en los archivos del clip (Ctrl/Cmd+S)">💾 Guardar en archivos</button>
+  </span>
+  <span class="spacer anim-only"></span>
+  <button id="animBtn" title="Ver, editar y guardar presets de animación de subtítulos">🎬 Animaciones</button>
 </header>
 <main>
   <section id="left">
@@ -87,6 +134,34 @@
     </div>
   </section>
 </main>
+<section id="anim">
+  <div id="animLeft">
+    <div class="presets" id="presetList"></div>
+    <div id="styleDoc" class="styledoc"></div>
+    <div id="form"></div>
+  </div>
+  <div id="animRight">
+    <div class="ctrl">
+      <span class="seg" id="aspect"><button data-a="9:16" class="on">Vertical 9:16</button><button data-a="16:9">Horizontal 16:9</button></span>
+      <span class="seg" id="bgSel"><button data-b="grey" class="on">Fondo gris</button><button data-b="clip">Fotograma del clip</button></span>
+      <button id="replay" title="Volver a generar y reproducir">↻ Repetir</button>
+    </div>
+    <div id="pv" class="p"><img id="pvImg" alt=""><span id="pvMsg"></span></div>
+    <div>
+      <label class="help">Texto de prueba. Marca las palabras clave con asteriscos: <code>*idea*</code>. Sin asteriscos se eligen solas.</label>
+      <textarea id="sample" rows="2" lang="es"></textarea>
+      <button class="small" id="fromClip" title="Usa lo que se dice en el clip abierto, en la posición del vídeo">Usar la frase del clip</button>
+    </div>
+    <div class="savebox">
+      <div class="r"><b id="editing"></b><span id="animStatus" class="help"></span></div>
+      <div class="r"><input type="text" id="pName" placeholder="nombre del preset (ej. amarillo_rapido)"><button class="primary" id="pSave">💾 Guardar preset</button></div>
+      <div class="r"><input type="text" id="pDesc" placeholder="descripción (para qué sirve)"><button id="pDelete" title="Lo mueve a caption_presets/.deleted">Borrar</button></div>
+      <div class="help">En el plan del corte, úsalo así (las demás claves del estilo lo sobrescriben):</div>
+      <code class="snip" id="snippet"></code>
+      <div class="help" id="pFolder"></div>
+    </div>
+  </div>
+</section>
 <script>
 const $ = s => document.querySelector(s);
 const v = $("#v"), list = $("#list");
@@ -102,7 +177,7 @@ const nowMs = () => v.currentTime * 1000;
 function setStatus(t, cls) { const s = $("#status"); s.textContent = t; s.className = cls || ""; }
 function markDirty() { setStatus("Cambios sin guardar", "dirty"); }
 const dirty = () => dirtyT || dirtyD || dirtyR;
-window.addEventListener("beforeunload", e => { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", e => { if (dirty() || (typeof A !== "undefined" && A.dirty)) { e.preventDefault(); e.returnValue = ""; } });
 
 async function loadProjects() {
   projects = await api("/api/projects");
@@ -328,11 +403,13 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
 // Cmd/Ctrl+S: caught first (capture phase) so the browser never saves the web page.
 window.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && (e.code === "KeyS" || (e.key || "").toLowerCase() === "s")) {
-    e.preventDefault(); e.stopPropagation(); save();
+    e.preventDefault(); e.stopPropagation();
+    if (document.body.classList.contains("anim")) savePreset(false); else save();
   }
 }, true);
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && (e.code === "KeyS" || (e.key || "").toLowerCase() === "s")) return;
+  if (document.body.classList.contains("anim")) return;
   if (e.key === "Escape") { e.preventDefault(); v.paused ? v.play() : v.pause(); return; }
   if (!e.altKey) return;
   const ta = document.activeElement && document.activeElement.tagName === "TEXTAREA" ? document.activeElement : null;
@@ -349,6 +426,241 @@ document.addEventListener("keydown", e => {
     e.preventDefault(); shots[sel].t = Math.round(v.currentTime * 10) / 10; shots.sort((x, y) => x.t - y.t); dirtyD = true; markDirty(); render();
   }
 });
+// ---------------------------------------------------------------- caption animation editor
+// Styles and presets come from captions.py (via review.py). A preset = a style + the knobs that differ from its
+// defaults; "landscape" holds the knobs changed while editing in 16:9.
+let cat = null, A = { style: null, params: {}, land: {}, preset: null, aspect: "9:16", dirty: false };
+let pvTimer = null, pvAbort = null, pvUrl = null;
+const SAMPLE = "La *IA* no reemplaza tu *creatividad*, la multiplica cuando sabes qué pedirle.";
+const GROUPS = ["Texto", "Color", "Sombra", "Animación", "Fuente", "Otros"];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
+const styleOf = n => cat.styles.find(s => s.name === n);
+function setAnimStatus(t, cls) { const s = $("#animStatus"); s.textContent = t; s.className = "help" + (cls ? " " + cls : ""); }
+
+async function openAnim(on) {
+  document.body.classList.toggle("anim", on);
+  $("#animBtn").textContent = on ? "← Volver a los clips" : "🎬 Animaciones";
+  if (!on) return;
+  v.pause();
+  if (!$("#sample").value) $("#sample").value = localStorage.getItem("animSample") || SAMPLE;
+  if (!cat) {
+    setAnimStatus("Cargando estilos…");
+    try { cat = await api("/api/captions"); }
+    catch (e) { $("#form").innerHTML = '<div class="empty">No se pudieron cargar las animaciones: ' + e.message + "</div>"; return; }
+    const last = localStorage.getItem("animPick") || "";
+    const [kind, name] = last.split(":");
+    if (kind === "p" && cat.presets.some(p => p.name === name)) pickPreset(name, true);
+    else pickStyle(kind === "s" && styleOf(name) ? name : (cat.styles.find(s => s.name === "prompter") || cat.styles[0]).name, true);
+    $("#pFolder").textContent = "Carpeta de presets: " + cat.folder;
+  } else schedulePreview(0);
+}
+function confirmDiscard() { return !A.dirty || confirm("Hay cambios sin guardar en esta animación. ¿Descartarlos?"); }
+function pickStyle(name, force) {
+  if (!force && !confirmDiscard()) return;
+  A = { ...A, style: name, params: {}, land: {}, preset: null, dirty: false };
+  $("#pName").value = ""; $("#pDesc").value = "";
+  localStorage.setItem("animPick", "s:" + name); renderAnim();
+}
+function pickPreset(name, force) {
+  if (!force && !confirmDiscard()) return;
+  const p = cat.presets.find(x => x.name === name); if (!p) return;
+  if (!styleOf(p.style)) return alert(`El preset usa el estilo "${p.style}", que no está en caption_styles/.`);
+  const params = clone(p.params) || {}, land = params.landscape || {}; delete params.landscape; delete params.name;
+  A = { ...A, style: p.style, params, land, preset: name, dirty: false };
+  $("#pName").value = name; $("#pDesc").value = p.description || "";
+  localStorage.setItem("animPick", "p:" + name); renderAnim();
+}
+// Knob values merge like the engine: style defaults, LANDSCAPE on 16:9, the preset's knobs, its "landscape" on 16:9.
+// Editing in 16:9 changes only-horizontal knobs for the ones the style lays out differently there (size,
+// position, words per line...); everything else (colors, timing) changes for both formats.
+const landOnly = top => A.aspect === "16:9" && (top in styleOf(A.style).landscape || top in A.land);
+function target(top) { return landOnly(top) ? A.land : A.params; }
+function baseFor(top) {
+  const s = styleOf(A.style);
+  return landOnly(top) ? { ...s.defaults, ...s.landscape, ...A.params }[top] : s.defaults[top];
+}
+function effective() {
+  const s = styleOf(A.style);
+  return A.aspect === "16:9" ? { ...s.defaults, ...s.landscape, ...A.params, ...A.land } : { ...s.defaults, ...A.params };
+}
+function setKnob(top, val) {
+  const t = target(top);
+  if (same(val, baseFor(top))) delete t[top]; else t[top] = val;
+  A.dirty = true; updateChanged(); updateSnippet(); setAnimStatus("Cambios sin guardar", "dirty"); schedulePreview();
+}
+function styleBody() {
+  const st = { name: A.style, ...A.params };
+  if (Object.keys(A.land).length) st.landscape = A.land;
+  return st;
+}
+
+function renderAnim() {
+  const pl = $("#presetList"); pl.innerHTML = "";
+  const item = (title, desc, on, fn) => {
+    const d = document.createElement("div"); d.className = "pitem" + (on ? " on" : "");
+    d.innerHTML = '<span class="pn"></span><span class="pd"></span>';
+    d.querySelector(".pn").textContent = title; d.querySelector(".pd").textContent = desc; d.onclick = fn; pl.append(d);
+  };
+  pl.insertAdjacentHTML("beforeend", "<h4>Presets guardados</h4>");
+  if (!cat.presets.length) pl.insertAdjacentHTML("beforeend", '<div class="help">Todavía no hay presets. Ajusta un estilo y guárdalo.</div>');
+  for (const p of cat.presets) item(p.name, `${p.style}${p.description ? " · " + p.description : ""}`, A.preset === p.name, () => pickPreset(p.name));
+  pl.insertAdjacentHTML("beforeend", "<h4>Estilos base (valores de fábrica)</h4>");
+  for (const s of cat.styles) item(s.name, s.label || (s.doc.split("\n")[0] || "").replace(/^\w+:\s*/, ""), !A.preset && A.style === s.name, () => pickStyle(s.name));
+  $("#styleDoc").textContent = `Estilo: ${A.style}. ` + (styleOf(A.style).label || styleOf(A.style).doc.replace(/\s*\n\s*/g, " "));
+  $("#editing").textContent = A.preset ? `Editando el preset «${A.preset}»` : `Nuevo preset basado en «${A.style}»`;
+  $("#pDelete").style.display = A.preset ? "" : "none";
+  renderForm(); updateSnippet(); setAnimStatus(""); schedulePreview(0);
+}
+
+function knobList() {
+  const s = styleOf(A.style), meta = s.params, keys = [];
+  const skip = new Set(["name", "landscape"]);
+  for (const k of Object.keys(s.defaults)) {
+    if (skip.has(k)) continue;
+    if (k === "shadow") { for (const sub of ["blur", "offset", "alpha"]) keys.push({ path: "shadow." + sub, top: "shadow", sub, meta: meta["shadow." + sub] || { group: "Sombra" } }); continue; }
+    let m = meta[k];
+    if (!m) m = /^font_|^axes_/.test(k) ? { group: "Fuente" } : { group: "Otros" };
+    keys.push({ path: k, top: k, meta: m });
+  }
+  return keys;
+}
+const LABELS = { font_bold: "Fuente negrita (archivo)", font_thin: "Fuente fina (archivo)", font_variable: "Fuente variable (archivo)",
+  axes_bold: "Ejes de la variable: negrita", axes_thin: "Ejes de la variable: fina" };
+function getVal(eff, k) { return k.sub ? (eff[k.top] || {})[k.sub] : eff[k.top]; }
+function setVal(k, val) {
+  if (!k.sub) return setKnob(k.top, val);
+  const obj = clone(effective()[k.top]) || {}; obj[k.sub] = val; setKnob(k.top, obj);
+}
+function renderForm() {
+  const f = $("#form"); f.innerHTML = "";
+  const eff = effective(), keys = knobList();
+  for (const g of GROUPS) {
+    const ks = keys.filter(k => (k.meta.group || "Otros") === g); if (!ks.length) continue;
+    const box = document.createElement("div"); box.className = "pgroup"; box.innerHTML = `<h4>${g}</h4>`; f.append(box);
+    for (const k of ks) box.append(fieldFor(k, getVal(eff, k)));
+  }
+  updateChanged();
+}
+function fieldFor(k, val) {
+  const m = k.meta, row = document.createElement("div"); row.className = "field"; row.dataset.top = k.top; row.dataset.path = k.path;
+  const lab = document.createElement("label"); lab.textContent = m.label || LABELS[k.path] || k.path; lab.title = k.path;
+  const box = document.createElement("div"); box.className = "in";
+  const reset = document.createElement("button"); reset.className = "small reset"; reset.textContent = "↺"; reset.title = "Volver al valor del estilo";
+  reset.onclick = () => { delete target(k.top)[k.top]; A.dirty = true; renderForm(); updateSnippet(); setAnimStatus("Cambios sin guardar", "dirty"); schedulePreview(); };
+  const num = (x, step) => step >= 1 ? parseInt(x, 10) : parseFloat(x);
+  if (typeof val === "boolean") {
+    const c = document.createElement("input"); c.type = "checkbox"; c.checked = val; c.onchange = () => setVal(k, c.checked); box.append(c);
+  } else if (typeof val === "number") {
+    const step = m.step || (Number.isInteger(val) ? 1 : 0.01);
+    const n = document.createElement("input"); n.type = "number"; n.step = step; n.value = val;
+    if (m.min !== undefined) {
+      const r = document.createElement("input"); r.type = "range"; r.min = m.min; r.max = Math.max(m.max, val); r.step = step; r.value = val;
+      r.oninput = () => { n.value = r.value; setVal(k, num(r.value, step)); }; box.append(r);
+      n.oninput = () => { if (n.value !== "" && !isNaN(n.value)) { r.value = n.value; setVal(k, num(n.value, step)); } };
+    } else n.oninput = () => { if (n.value !== "" && !isNaN(n.value)) setVal(k, num(n.value, step)); };
+    box.append(n);
+  } else if (typeof val === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(val)) {
+    const c = document.createElement("input"); c.type = "color"; c.value = val.slice(0, 7);
+    const t = document.createElement("input"); t.type = "text"; t.value = val; t.style.width = "90px";
+    c.oninput = () => { t.value = c.value.toUpperCase(); setVal(k, t.value); };
+    t.onchange = () => { if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(t.value)) { c.value = t.value.slice(0, 7); setVal(k, t.value); } else t.value = getVal(effective(), k); };
+    box.append(c, t);
+  } else if (Array.isArray(val) && val.length === 2 && val.every(x => typeof x === "number")) {
+    for (let i = 0; i < 2; i++) {
+      const n = document.createElement("input"); n.type = "number"; n.step = 1; n.value = val[i]; n.title = i ? "y" : "x";
+      n.oninput = () => { const cur = clone(getVal(effective(), k)); cur[i] = parseInt(n.value || "0", 10); setVal(k, cur); };
+      box.append(n);
+    }
+  } else if (val === null || typeof val === "string") {
+    const t = document.createElement("input"); t.type = "text"; t.value = val || "";
+    t.placeholder = /^font_/.test(k.path) ? "Inter incluida (deja vacío)" : "";
+    t.onchange = () => setVal(k, t.value.trim() === "" ? null : t.value.trim()); box.append(t);
+  } else {   // dicts and other lists: JSON
+    const t = document.createElement("input"); t.type = "text"; t.value = JSON.stringify(val);
+    t.onchange = () => { try { setVal(k, JSON.parse(t.value)); t.style.borderColor = ""; } catch { t.style.borderColor = "var(--warn)"; } };
+    box.append(t);
+  }
+  row.append(lab, box, reset);
+  return row;
+}
+function updateChanged() {
+  document.querySelectorAll("#form .field").forEach(r => {
+    const top = r.dataset.top; r.classList.toggle("changed", top in target(top));
+    const lab = r.querySelector("label"); if (!lab.dataset.base) lab.dataset.base = lab.textContent;
+    lab.textContent = lab.dataset.base + (landOnly(top) ? " · solo 16:9" : "");
+  });
+}
+function updateSnippet() {
+  const name = ($("#pName").value.trim() || A.preset || "mi_preset");
+  $("#snippet").textContent = `"captions": {"style": {"preset": "${name}"}, "bold": ["palabra", "clave"]}`;
+}
+
+function schedulePreview(delay = 350) {
+  clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, delay);
+}
+async function renderPreview() {
+  if (!document.body.classList.contains("anim") || !cat) return;
+  if (pvAbort) pvAbort.abort();
+  pvAbort = new AbortController(); const my = pvAbort;
+  $("#pvMsg").textContent = "Generando vista previa…";
+  try {
+    const r = await fetch("/api/captions/preview", { method: "POST", signal: my.signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ style: styleBody(), text: $("#sample").value || SAMPLE, aspect: A.aspect }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || r.status); }
+    const blob = await r.blob(); if (my !== pvAbort) return;
+    if (pvUrl) URL.revokeObjectURL(pvUrl);
+    pvUrl = URL.createObjectURL(blob); $("#pvImg").src = pvUrl; $("#pvMsg").textContent = "";
+  } catch (e) { if (e.name !== "AbortError") $("#pvMsg").textContent = "Error en la vista previa: " + e.message; }
+}
+function setBackground(kind) {
+  document.querySelectorAll("#bgSel button").forEach(b => b.classList.toggle("on", b.dataset.b === kind));
+  const pv = $("#pv");
+  if (kind === "clip") {
+    if (!v.videoWidth) { pv.style.backgroundImage = ""; $("#pvMsg").textContent = "Abre un clip con vídeo para usar su fotograma."; return; }
+    const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+    try { c.getContext("2d").drawImage(v, 0, 0); pv.style.backgroundImage = `url(${c.toDataURL("image/jpeg", 0.8)})`; }
+    catch { pv.style.backgroundImage = ""; }
+  } else pv.style.backgroundImage = "";
+}
+async function savePreset(overwrite) {
+  let name = $("#pName").value.trim();
+  if (!name) { $("#pName").focus(); return setAnimStatus("Ponle un nombre al preset.", "dirty"); }
+  try {
+    const r = await fetch("/api/captions/preset", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, description: $("#pDesc").value, style: styleBody(), overwrite: !!overwrite }) });
+    const j = await r.json();
+    if (r.status === 409) { if (confirm(`Ya existe un preset llamado «${j.error.replace(/^.* /, "")}». ¿Reemplazarlo?`)) return savePreset(true); return; }
+    if (!r.ok) throw new Error(j.error || r.status);
+    cat = await api("/api/captions");
+    A.dirty = false; pickPreset(j.name, true);
+    setAnimStatus("Guardado como «" + j.name + "» " + new Date().toLocaleTimeString());
+  } catch (e) { setAnimStatus("No se guardó: " + e.message, "dirty"); }
+}
+async function deletePreset() {
+  if (!A.preset || !confirm(`¿Borrar el preset «${A.preset}»? Se mueve a caption_presets/.deleted, se puede recuperar.`)) return;
+  try {
+    await api("/api/captions/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: A.preset }) });
+    const st = A.style; cat = await api("/api/captions"); pickStyle(st, true); setAnimStatus("Preset borrado.");
+  } catch (e) { setAnimStatus("No se borró: " + e.message, "dirty"); }
+}
+$("#animBtn").onclick = () => openAnim(!document.body.classList.contains("anim"));
+document.querySelectorAll("#aspect button").forEach(b => b.onclick = () => {
+  A.aspect = b.dataset.a; document.querySelectorAll("#aspect button").forEach(x => x.classList.toggle("on", x === b));
+  $("#pv").className = A.aspect === "16:9" ? "l" : "p"; renderForm(); schedulePreview(0);
+});
+document.querySelectorAll("#bgSel button").forEach(b => b.onclick = () => setBackground(b.dataset.b));
+$("#replay").onclick = () => schedulePreview(0);
+$("#sample").oninput = () => { localStorage.setItem("animSample", $("#sample").value); schedulePreview(600); };
+$("#fromClip").onclick = () => {
+  if (!segs.length) return setAnimStatus("El clip abierto no tiene transcripción.", "dirty");
+  const ms = v.currentTime * 1000; let i = segs.findIndex(s => s.end > ms); if (i < 0) i = 0;
+  const words = segs.slice(i, i + 4).map(s => s.text).join(" ").split(/\s+/).filter(Boolean).slice(0, 16);
+  $("#sample").value = words.join(" "); localStorage.setItem("animSample", $("#sample").value); schedulePreview(0);
+};
+$("#pName").oninput = updateSnippet;
+$("#pSave").onclick = () => savePreset(false);
+$("#pDelete").onclick = deletePreset;
 if (location.protocol === "file:") {
   document.body.innerHTML = '<div class="empty" style="font-size:16px;max-width:640px;margin:60px auto">' +
     '<h2>Este archivo no se abre directamente</h2>Abre el editor con <b>Revisar clips.command</b> (Mac) o <b>Revisar clips.bat</b> (Windows), ' +

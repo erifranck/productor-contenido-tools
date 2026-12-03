@@ -29,9 +29,9 @@ record ─▶ ~/ClipInbox ─scan─▶ plan.json ─apply─▶ ~/ClipStaging/<
 |---|---|
 | [producer-pipeline](skills/producer-pipeline/SKILL.md) | Agent rules: Notion "Video Projects" tracker, who owns each task and which statuses it can reach, signals read from the Guion and the folders, the `CODE_PROJECTNAME_PART_n` naming convention. |
 | [clip-sorter](skills/clip-sorter/SKILL.md) | `init`, `scan`, `apply`, `push`, `index`, `assign`, `status`. Local transcription and vision description, grouping by topic, matching to existing Drive projects using only small text files, project template, size-verified push. macOS and Windows. [Setup](skills/clip-sorter/SETUP.md). |
-| [clip-review](skills/clip-review/SKILL.md) | Local web page (double-click `Revisar clips.command` / `.bat`) with the transcript next to the video: seek, edit, split, merge, retime, save back into the project with originals kept. |
+| [clip-review](skills/clip-review/SKILL.md) | Local web page (double-click `Revisar clips.command` / `.bat`) with the transcript next to the video: seek, edit, split, merge, retime, save back into the project with originals kept. Also edits caption animation presets with a live preview (🎬 Animaciones). |
 | [clip-cutter](skills/clip-cutter/SKILL.md) | Finds a topic in a long recording, cuts on sentence boundaries, removes pauses (where Whisper and ffmpeg agree), and exports `.fcpxml` (Resolve), FCP7 `.xml` (Premiere), `.srt`, markers and a report. |
-| [captions](skills/captions/SKILL.md) | Renders animated captions as a transparent PNG-in-MOV clip on V2 (Resolve reads its alpha; it ignored ffmpeg ProRes alpha). Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default) and **explosive** (1-2 huge words with an elastic pop). Bundled font: Inter (OFL). |
+| [captions](skills/captions/SKILL.md) | Renders animated captions as a transparent PNG-in-MOV clip on V2 (Resolve reads its alpha; it ignored ffmpeg ProRes alpha). Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default) and **explosive** (1-2 huge words with an elastic pop). Saved looks are presets in `caption_presets/`, made in the review editor's **🎬 Animaciones** page. Bundled font: Inter (OFL). |
 
 ## Install on a computer
 

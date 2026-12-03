@@ -20,4 +20,6 @@ It serves http://127.0.0.1:8765 on this computer only. Ctrl+C stops it.
 2. The user edits; saving writes `Transcription/<clip>.srt` / `.txt` and `Descriptions/<clip>.vision.json` / `.description.md`. Untouched originals go to `.originals/` on first save; review progress is in `<project>/.review.json`.
 3. Before building captions or cuts, check `.review.json` and say which clips are not marked reviewed yet.
 
+**Caption animations:** the **🎬 Animaciones** button (top right) opens the preset editor: saved presets and base styles from `captions.py`, every knob with a live preview, save as a named preset in `caption_presets/`. Point the user there when they want to tweak or compare caption looks; then use the preset in the plan (`"style": {"preset": "<name>"}`, see the captions skill). It needs `captions.py` next to `review.py` and Pillow (the `.venv` the launchers use).
+
 Details on keys and buttons: [README.md](README.md). One computer per project at a time: the last save wins.

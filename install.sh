@@ -12,5 +12,9 @@ mkdir -p "$DST"/assets && cp "$SRC"/clip-cutter/assets/COMO_IMPORTAR.pdf "$DST"/
 mkdir -p "$DST"/caption_styles "$DST"/fonts
 cp "$SRC"/captions/caption_styles/*.py "$SRC"/captions/caption_styles/README.md "$DST"/caption_styles/
 cp "$SRC"/captions/fonts/* "$DST"/fonts/
+mkdir -p "$DST"/caption_presets            # example presets: never overwrite ones saved in the editor
+for f in "$SRC"/captions/caption_presets/*.json; do
+  [ -e "$DST/caption_presets/$(basename "$f")" ] || cp "$f" "$DST"/caption_presets/
+done
 chmod +x "$DST/Revisar clips.command"
 echo "Installed into $DST"

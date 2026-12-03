@@ -1,0 +1,10 @@
+{
+  "style": "prompter",
+  "description": "Teleprompter: palabras clave en amarillo, palabra hablada en cian",
+  "updated": "2026-12-03 16:00",
+  "params": {
+    "bold_color": "#FFD23F",
+    "accent": "#5CE1E6",
+    "shadow": {"blur": 10, "offset": [0, 5], "alpha": 0.95}
+  }
+}

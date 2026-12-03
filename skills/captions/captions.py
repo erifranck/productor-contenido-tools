@@ -13,13 +13,22 @@ style); this file is the shared engine: fonts, word sprites, easing, grouping, e
 Write a style: copy caption_styles/prompter.py, change DEFAULTS and draw(), pick it with
 {"name": "<file name>"} in the plan's captions.style. See caption_styles/README.md.
 
-Needs Pillow and ffmpeg. Fonts: a variable font with a wght axis, or two static files (thin + bold).
+Presets: a preset is a saved set of knobs for one style, a JSON file in caption_presets/
+({"style": "prompter", "description": "...", "params": {...}}). Use it with {"preset": "<name>"} in the
+plan's captions.style (any other key there still overrides the preset). The review editor
+(clip-review, "Animaciones" button) lists, edits, previews and saves them.
+
+Needs Pillow and ffmpeg. Fonts: a variable font with a wght axis, or two static files (thin + bold);
+without either, the Inter files in fonts/ next to this script are used.
 """
 import importlib, json, math, re, subprocess, sys, unicodedata
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+PRESETS_DIR = HERE / "caption_presets"
+FONTS_DIR = HERE / "fonts"
 
 BASE_STYLE = {
     "name": "prompter",
@@ -34,10 +43,29 @@ BASE_STYLE = {
     "stroke": 0,
 }
 
+# Knobs the review editor shows, with a label and a range. A style adds its own in PARAMS.
+# Pixel knobs (shadow blur/offset, stroke, shake) are pixels on a 1080-pixel short side and scale with the frame.
+BASE_PARAMS = {
+    "size": {"label": "Tamaño de letra", "min": 0.03, "max": 0.3, "step": 0.005, "group": "Texto"},
+    "y": {"label": "Altura (0 arriba, 1 abajo)", "min": 0.05, "max": 0.95, "step": 0.01, "group": "Texto"},
+    "max_width": {"label": "Ancho máximo", "min": 0.3, "max": 1.0, "step": 0.01, "group": "Texto"},
+    "upper": {"label": "Todo en mayúsculas", "group": "Texto"},
+    "color": {"label": "Color", "group": "Color"},
+    "bold_color": {"label": "Color de palabras clave", "group": "Color"},
+    "accent": {"label": "Color de la palabra hablada", "group": "Color"},
+    "stroke": {"label": "Contorno (px)", "min": 0, "max": 12, "step": 1, "group": "Color"},
+    "shadow.blur": {"label": "Sombra: difuminado (px)", "min": 0, "max": 30, "step": 1, "group": "Sombra"},
+    "shadow.offset": {"label": "Sombra: desplazamiento x, y (px)", "group": "Sombra"},
+    "shadow.alpha": {"label": "Sombra: opacidad", "min": 0, "max": 1, "step": 0.05, "group": "Sombra"},
+}
+
 STOP = set("""a al algo ante con contra de del desde el ella ellas ellos en entre era es esa ese eso esta
 este esto fue ha hay la las le les lo los me mi muy ni no nos o para pero por que se si sin sobre son su
 sus te tu un una uno unos y ya yo como cuando donde mas más porque tan tanto ser estar estoy estás está
 the and of to in is it""".split())
+
+class CaptionsError(ValueError):
+    """A problem in the style or preset (bad name, missing font...). The CLI prints it and exits."""
 
 # ---------------------------------------------------------------- easing (all take 0..1, clamp)
 def clamp(x, a=0.0, b=1.0): return min(max(x, a), b)
@@ -98,6 +126,7 @@ class Ctx:
     def __init__(self, words, bold_flags, width, height, fps, st):
         self.words, self.bold, self.W, self.H, self.fps, self.st = words, bold_flags, width, height, fps, st
         self.U = min(width, height)                # size unit: the short side, same for 9:16 and 16:9
+        self.px = self.U / 1080                    # pixel knobs are for a 1080 short side; 1.0 at 1080p
         self.landscape = width > height
         self._fonts, self._sprites = {}, {}
         self.state = {}                            # styles can keep anything here
@@ -147,7 +176,7 @@ class Ctx:
         kind = kind or self.kind(j)
         key = (j, color, kind, size)
         if key not in self._sprites:
-            self._sprites[key] = make_sprite(self.text(j), self.font(kind, size), hex_rgba(color), self.st)
+            self._sprites[key] = make_sprite(self.text(j), self.font(kind, size), hex_rgba(color), self.st, self.px)
         return self._sprites[key]
 
     def word(self, canvas, j, cx, cy, color, scale=1.0, alpha=1.0, rotate=0.0, kind=None, size=None):
@@ -175,21 +204,24 @@ class Ctx:
             xs.append((x + w / 2) * scale); x += w + gap
         return xs, scale
 
-def make_sprite(text, font, fill, st):
+def make_sprite(text, font, fill, st, px=1.0):
+    """px: frame scale (short side / 1080), so pixel knobs look the same at any size."""
     sh = st["shadow"]
-    pad = sh["blur"] * 3 + max(abs(sh["offset"][0]), abs(sh["offset"][1])) + 4 + st.get("stroke", 0)
+    blur, off = sh["blur"] * px, [round(o * px) for o in sh["offset"]]
+    stroke = int(round(st.get("stroke", 0) * px))
+    pad = int(blur * 3) + max(abs(off[0]), abs(off[1])) + 4 + stroke
     bbox = font.getbbox(text)
     w, h = bbox[2] - bbox[0] + pad * 2, bbox[3] - bbox[1] + pad * 2
     base = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     if sh["alpha"] > 0:
         m = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(m).text((pad - bbox[0] + sh["offset"][0], pad - bbox[1] + sh["offset"][1]), text, font=font,
-                               fill=int(255 * sh["alpha"]), stroke_width=st.get("stroke", 0), stroke_fill=255)
-        m = m.filter(ImageFilter.GaussianBlur(sh["blur"]))
+        ImageDraw.Draw(m).text((pad - bbox[0] + off[0], pad - bbox[1] + off[1]), text, font=font,
+                               fill=int(255 * sh["alpha"]), stroke_width=stroke, stroke_fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(blur))
         shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0)); shadow.putalpha(m)
         base = Image.alpha_composite(base, shadow)
     ImageDraw.Draw(base).text((pad - bbox[0], pad - bbox[1]), text, font=font, fill=fill,
-                              stroke_width=st.get("stroke", 0), stroke_fill=(0, 0, 0, 255))
+                              stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
     return base, pad, bbox
 
 def with_alpha(img, a):
@@ -200,16 +232,82 @@ def with_alpha(img, a):
 
 # ---------------------------------------------------------------- engine
 def load_style(name):
-    if not re.fullmatch(r"[a-z0-9_]+", name): sys.exit(f"captions: bad style name {name!r}")
+    if not re.fullmatch(r"[a-z0-9_]+", str(name)): raise CaptionsError(f"captions: bad style name {name!r}")
     try: return importlib.import_module(f"caption_styles.{name}")
-    except ModuleNotFoundError: sys.exit(f"captions: no style caption_styles/{name}.py")
+    except ModuleNotFoundError: raise CaptionsError(f"captions: no style caption_styles/{name}.py")
 
 def list_styles():
     d = Path(__file__).resolve().parent / "caption_styles"
     return sorted(p.stem for p in d.glob("*.py") if not p.stem.startswith("_"))
 
+# ---------------------------------------------------------------- presets
+def preset_name(name):
+    """Preset names are file names: lowercase letters, digits, _ and -."""
+    n = unicodedata.normalize("NFKD", str(name).strip().lower())
+    n = re.sub(r"[^a-z0-9_-]+", "_", "".join(c for c in n if not unicodedata.combining(c))).strip("_-")
+    if not n: raise CaptionsError("captions: empty preset name")
+    return n[:60]
+
+def list_presets():
+    out = []
+    for f in sorted(PRESETS_DIR.glob("*.json")) if PRESETS_DIR.is_dir() else []:
+        try: p = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError: continue
+        out.append({"name": f.stem, "style": p.get("style", "prompter"), "description": p.get("description", ""),
+                    "params": p.get("params", {}), "updated": p.get("updated")})
+    return out
+
+def load_preset(name):
+    f = PRESETS_DIR / f"{preset_name(name)}.json"
+    if not f.exists(): raise CaptionsError(f"captions: no preset caption_presets/{f.name}")
+    p = json.loads(f.read_text(encoding="utf-8"))
+    return {"name": f.stem, "style": p.get("style", "prompter"), "description": p.get("description", ""), "params": p.get("params", {})}
+
+def save_preset(name, style, params, description=""):
+    import time
+    name = preset_name(name)
+    load_style(style)                              # refuses unknown styles
+    PRESETS_DIR.mkdir(exist_ok=True)
+    f = PRESETS_DIR / f"{name}.json"
+    data = {"style": style, "description": description, "updated": time.strftime("%Y-%m-%d %H:%M"), "params": params}
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(f)
+    return name
+
+def resolve_style(style):
+    """{"preset": "x", ...overrides} -> a plain style dict ({"name": <module>, ...knobs})."""
+    style = dict(style or {})
+    if not style.get("preset"): return style
+    p = load_preset(style.pop("preset"))
+    out = {"name": p["style"], **p["params"]}
+    land = {**p["params"].get("landscape", {}), **style.pop("landscape", {})}
+    out.update(style)
+    if land: out["landscape"] = land
+    return out
+
+def style_info(name):
+    """Defaults and editable knobs of one style, for the review editor."""
+    mod = load_style(name)
+    defaults = {**BASE_STYLE, **getattr(mod, "DEFAULTS", {}), "name": name}
+    return {"name": name, "label": getattr(mod, "LABEL", ""), "doc": (mod.__doc__ or "").strip(), "defaults": defaults,
+            "landscape": getattr(mod, "LANDSCAPE", {}), "params": {**BASE_PARAMS, **getattr(mod, "PARAMS", {})}}
+
+def sample_words(text, wps=None):
+    """Sample text for previews: words with made-up timings; *word* marks a key word. Returns (words, bold)."""
+    words, bold, t = [], [], 0.25
+    for tok in text.split():
+        b = tok.startswith("*") or tok.endswith("*") or tok.rstrip(".,;:!?").endswith("*")
+        w = tok.replace("*", "")
+        if not w: continue
+        d = 0.12 + 0.045 * len(w)
+        words.append({"text": w, "start": round(t, 3), "end": round(t + d, 3)})
+        if b: bold.append(w)
+        t += d + (0.35 if re.search(r"[.?!]$", w) else 0.05)
+    return words, bold
+
 def _prepare(words_json, width, height, fps, style, bold):
-    style = style or {}
+    style = resolve_style(style)
     mod = load_style(style.get("name", "prompter"))
     st = {**BASE_STYLE, **getattr(mod, "DEFAULTS", {})}
     if width > height:                             # horizontal (16:9): the style's LANDSCAPE overrides
@@ -217,8 +315,12 @@ def _prepare(words_json, width, height, fps, style, bold):
     st.update({k: v for k, v in style.items() if k != "landscape"})
     if width > height: st.update(style.get("landscape", {}))
     if not st.get("font_variable") and not (st.get("font_bold") and st.get("font_thin")):
-        sys.exit("captions: set font_variable, or font_bold + font_thin, in the style")
-    words = json.loads(Path(words_json).read_text(encoding="utf-8"))["words"]
+        if (FONTS_DIR / "Inter-Black.otf").exists() and (FONTS_DIR / "Inter-Light.otf").exists():
+            st["font_bold"] = st.get("font_bold") or str(FONTS_DIR / "Inter-Black.otf")
+            st["font_thin"] = st.get("font_thin") or str(FONTS_DIR / "Inter-Light.otf")
+        else: raise CaptionsError("captions: set font_variable, or font_bold + font_thin, in the style")
+    words = words_json if isinstance(words_json, list) else \
+        json.loads(Path(words_json).read_text(encoding="utf-8"))["words"]
     if st["upper"]: words = [{**w, "text": w["text"].upper()} for w in words]
     ctx = Ctx(words, pick_bold(words, bold), width, height, fps, st)
     if hasattr(mod, "setup"): mod.setup(ctx)
@@ -244,6 +346,25 @@ def render(words_json, out, width, height, fps, duration, style=None, bold=None)
     if proc.returncode: sys.exit("captions: ffmpeg failed")
     return out
 
+def frames(words, width, height, fps, duration, style=None, bold=None):
+    """Yield (t, RGBA frame) for a short preview; words is a list or a words.json path."""
+    mod, ctx = _prepare(words, width, height, fps, style, bold)
+    for fi in range(int(math.ceil(duration * fps))):
+        c = Image.new("RGBA", (width, height), (0, 0, 0, 0)); mod.draw(ctx, c, fi / fps)
+        yield fi / fps, c
+
+def preview_webp(text, style, width=540, height=960, fps=15):
+    """Animated WebP (transparent) of `text` in a style or preset: what the review editor shows."""
+    import io
+    words, bold = sample_words(text)
+    if not words: raise CaptionsError("captions: no sample text")
+    dur = words[-1]["end"] + 1.0
+    imgs = [c for _, c in frames(words, width, height, fps, dur, style, bold or None)]
+    buf = io.BytesIO()
+    imgs[0].save(buf, "WEBP", save_all=True, append_images=imgs[1:], duration=int(1000 / fps), loop=0,
+                 quality=75, method=0)
+    return buf.getvalue()
+
 def stills(words_json, out_png, width, height, times, style=None, bold=None):
     """A few frames side by side on grey, to check a style in seconds without rendering video."""
     mod, ctx = _prepare(words_json, width, height, 30, style, bold)
@@ -259,14 +380,24 @@ if __name__ == "__main__":
     ap.add_argument("words", nargs="?"); ap.add_argument("out", nargs="?")
     ap.add_argument("--size", default="1080x1920"); ap.add_argument("--fps", type=float, default=30)
     ap.add_argument("--duration", type=float)
-    ap.add_argument("--style", help="style JSON file (\"name\" picks the module)")
+    ap.add_argument("--style", help="style JSON file (\"name\" picks the module, \"preset\" a saved preset)")
+    ap.add_argument("--preset", help="saved preset name from caption_presets/ (plain --style keys override it)")
     ap.add_argument("--bold", help="JSON list of words to set bold")
     ap.add_argument("--stills", help="comma-separated times: write a PNG contact sheet instead of a video")
     ap.add_argument("--list", action="store_true", help="list available styles")
     a = ap.parse_args()
-    if a.list: print("\n".join(list_styles())); sys.exit()
-    w, h = map(int, a.size.split("x"))
+    if a.list:
+        print("styles:\n  " + "\n  ".join(list_styles()))
+        ps = list_presets()
+        print("presets:" + "".join(f"\n  {p['name']}  ({p['style']}) {p['description']}" for p in ps) if ps else "presets: (none)")
+        sys.exit()
+    try: w, h = map(int, a.size.split("x"))
+    except ValueError: sys.exit("captions: --size is WIDTHxHEIGHT, e.g. 1080x1920")
     st = json.loads(Path(a.style).read_text()) if a.style else None
+    if a.preset: st = {**(st or {}), "preset": a.preset}
     bl = json.loads(Path(a.bold).read_text()) if a.bold else None
-    if a.stills: stills(a.words, a.out, w, h, [float(x) for x in a.stills.split(",")], st, bl)
-    else: render(a.words, a.out, w, h, a.fps, a.duration, st, bl)
+    if not (a.words and a.out): ap.error("give <words.json> <out>")
+    try:
+        if a.stills: stills(a.words, a.out, w, h, [float(x) for x in a.stills.split(",")], st, bl)
+        else: render(a.words, a.out, w, h, a.fps, a.duration, st, bl)
+    except CaptionsError as e: sys.exit(str(e))

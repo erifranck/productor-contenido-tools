@@ -5,11 +5,26 @@ up in `accent`; bold words stay in `bold_color`.
 """
 from captions import ease_out, ease_out_back
 
+LABEL = "Teleprompter: las líneas suben, las palabras que vienen esperan atenuadas y la hablada rebota"   # one line for the review editor
+
 DEFAULTS = {
     "size": 0.105, "y": 0.62, "line_gap": 1.15,
     "upcoming_alpha": 0.45, "previous_alpha": 0.38, "previous_scale": 0.82,
     "pop_from": 0.55, "pop_time": 0.28, "scroll_time": 0.38,
     "max_words": 4, "max_chars": 22,
+}
+
+# What the review editor shows for this style (label, range); BASE_PARAMS in captions.py covers the shared knobs.
+PARAMS = {
+    "line_gap": {"label": "Espacio entre líneas", "min": 0.8, "max": 2.0, "step": 0.05, "group": "Texto"},
+    "max_words": {"label": "Palabras por línea (máx.)", "min": 1, "max": 10, "step": 1, "group": "Texto"},
+    "max_chars": {"label": "Letras por línea (máx.)", "min": 8, "max": 60, "step": 1, "group": "Texto"},
+    "upcoming_alpha": {"label": "Opacidad de las palabras que vienen", "min": 0, "max": 1, "step": 0.05, "group": "Animación"},
+    "previous_alpha": {"label": "Opacidad de la línea anterior", "min": 0, "max": 1, "step": 0.05, "group": "Animación"},
+    "previous_scale": {"label": "Tamaño de la línea anterior", "min": 0.4, "max": 1.0, "step": 0.02, "group": "Animación"},
+    "pop_from": {"label": "Rebote: tamaño inicial", "min": 0.0, "max": 1.0, "step": 0.05, "group": "Animación"},
+    "pop_time": {"label": "Rebote: duración (s)", "min": 0.05, "max": 1.0, "step": 0.01, "group": "Animación"},
+    "scroll_time": {"label": "Subida de línea: duración (s)", "min": 0.05, "max": 1.5, "step": 0.01, "group": "Animación"},
 }
 
 LANDSCAPE = {"size": 0.075, "y": 0.83, "max_words": 6, "max_chars": 34, "max_width": 0.8}  # 16:9

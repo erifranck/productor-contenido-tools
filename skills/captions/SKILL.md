@@ -33,6 +33,18 @@ Captions are rendered by `captions.py` (this folder; installed copy in `~/clip-s
 4. `python3 clip_cutter.py export <plan> --preview`, then look at frames of the preview (grab 4-6 frames with ffmpeg) before reporting: text readable on the background, nothing cut at the frame edges, bold words make sense.
 5. Report: where the `.mov` is, that it is on V2 (disable or delete that track to fall back to the `.srt`), and which words are bold.
 
+## Presets
+
+A preset is a saved look: one style plus the knobs that differ from its defaults, a JSON file in `caption_presets/` (installed: `~/clip-sorter/caption_presets/`). Use one with `"style": {"preset": "prompter_amarillo"}`; any other key next to `preset` overrides it for that cut. `python3 captions.py --list` shows styles and presets, `--preset <name>` uses one from the command line.
+
+The user makes presets in the review editor (clip-review): **🎬 Animaciones** lists the presets and base styles, edits every knob with a live animated preview (9:16 or 16:9, grey or a frame of the open clip, their own sample text with `*key*` words) and saves. When the user names a preset, or says "como la última vez", use it instead of writing the knobs by hand; when they describe a look, check `--list` for a preset that fits first.
+
+```json
+{"style": "prompter", "description": "...", "params": {"bold_color": "#FFD23F", "landscape": {"y": 0.85}}}
+```
+
+`params.landscape` holds knobs only for 16:9 (the editor puts size, position and words-per-line changes made in horizontal there).
+
 ## Styles
 
 Pick with `style.name`; `python3 captions.py --list` shows what exists. Each style is a file in `caption_styles/` (see its README to add one).
@@ -44,6 +56,8 @@ Before a full render, check a style with stills: `python3 captions.py <words.jso
 ## Horizontal (16:9)
 
 Sizes are measured on the frame's short side, so a style looks the same in 9:16 and 16:9. On horizontal videos each style applies its `LANDSCAPE` settings (prompter: lower third, up to 6 words per line; explosive: centred, a bit smaller). Override them per video with `"landscape": {...}` inside the style.
+
+Pixel knobs (`shadow.blur`, `shadow.offset`, `stroke`, explosive `shake_px`) are pixels on a 1080-pixel short side and scale with the frame, so small previews match the real render.
 
 ## Prompter knobs
 

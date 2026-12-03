@@ -18,6 +18,10 @@ What it edits (same formats clip_sorter.py writes):
   Descriptions/<clip>.description.md   rebuilt in the same layout
 The first save of each file copies the untouched Whisper/vision version to a hidden
 .originals/ folder next to it. Review status lives in <project>/.review.json.
+
+The "Animaciones" button opens the caption animation editor: it lists the caption styles and
+saved presets (captions.py, caption_presets/*.json), edits their knobs with a live preview, and
+saves presets. It needs captions.py next to this file (or in ../captions/) and Pillow.
 """
 import argparse, hashlib, json, mimetypes, os, re, shutil, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -240,6 +244,55 @@ def make_proxy(f: Path, out: Path):
         PROXY_JOBS[str(f)] = f"error: {e}"
         if tmp.exists(): tmp.unlink()
 
+# ---------------------------------------------------------------- caption animations (captions.py)
+_CAP = None
+
+def cap():
+    """captions.py, imported on first use: next to this file (installed) or in ../captions (repo)."""
+    global _CAP
+    if _CAP is None:
+        here = Path(__file__).resolve().parent
+        for d in (here, here.parent / "captions"):
+            if (d / "captions.py").exists():
+                if str(d) not in sys.path: sys.path.insert(0, str(d))
+                break
+        try: import captions as c
+        except ModuleNotFoundError as e:
+            raise RuntimeError("Para editar animaciones hace falta captions.py junto a review.py y Pillow "
+                               f"(abre el editor con la .venv del clip sorter). Detalle: {e}")
+        _CAP = c
+    return _CAP
+
+def captions_catalog():
+    c = cap()
+    return {"styles": [c.style_info(n) for n in c.list_styles()], "presets": c.list_presets(),
+            "folder": str(c.PRESETS_DIR)}
+
+def clean_style(body):
+    st = body.get("style")
+    if not isinstance(st, dict) or not st.get("name"): raise ValueError("missing style")
+    return {k: v for k, v in st.items() if k != "preset"}
+
+def caption_preview(body):
+    land = body.get("aspect") == "16:9"
+    return cap().preview_webp(str(body.get("text") or "")[:400], clean_style(body),
+                              960 if land else 540, 540 if land else 960)
+
+def caption_save_preset(body):
+    c = cap(); name = c.preset_name(body.get("name", ""))
+    style = clean_style(body); params = {k: v for k, v in style.items() if k != "name"}
+    if (c.PRESETS_DIR / f"{name}.json").exists() and not body.get("overwrite"):
+        raise FileExistsError(name)
+    c.preview_webp("Prueba", style, 108, 192, fps=2)        # refuses knobs that break the style before saving
+    return {"name": c.save_preset(name, style["name"], params, str(body.get("description", "")).strip())}
+
+def caption_delete_preset(body):
+    c = cap(); f = c.PRESETS_DIR / f"{c.preset_name(body.get('name', ''))}.json"
+    if not f.exists(): raise FileNotFoundError(f.name)
+    trash = c.PRESETS_DIR / ".deleted"; trash.mkdir(exist_ok=True)   # recoverable: moved, not erased
+    os.replace(f, trash / f"{f.stem}.{time.strftime('%Y%m%d-%H%M%S')}.json")
+    return {"deleted": f.stem}
+
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     store: Store = None
@@ -269,6 +322,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b)))
                 self.end_headers(); self.wfile.write(b)
             elif u.path == "/api/projects": self.send_json(self.store.list_projects())
+            elif u.path == "/api/captions": self.send_json(captions_catalog())
             elif u.path == "/api/clips": self.send_json(self.store.list_clips(q["p"]))
             elif u.path == "/api/clip": self.send_json(self.store.load(q["p"], q["c"]))
             elif u.path == "/api/proxy":
@@ -315,8 +369,18 @@ class Handler(BaseHTTPRequestHandler):
         if not self.guard(): return self.send_json({"error": "forbidden"}, 403)
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-            if urlparse(self.path).path == "/api/save": self.send_json(self.store.save(body))
+            path = urlparse(self.path).path
+            if path == "/api/save": self.send_json(self.store.save(body))
+            elif path == "/api/captions/preview":
+                b = caption_preview(body); self.send_response(200)
+                self.send_header("Content-Type", "image/webp"); self.send_header("Content-Length", str(len(b)))
+                self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+            elif path == "/api/captions/preset": self.send_json(caption_save_preset(body))
+            elif path == "/api/captions/delete": self.send_json(caption_delete_preset(body))
             else: self.send_json({"error": "not found"}, 404)
+        except FileExistsError as e: self.send_json({"error": f"ya existe un preset llamado {e}", "exists": True}, 409)
+        except FileNotFoundError as e: self.send_json({"error": f"no existe: {e}"}, 404)
+        except (BrokenPipeError, ConnectionResetError): pass
         except (PermissionError, KeyError) as e: self.send_json({"error": str(e)}, 403)
         except Exception as e: self.send_json({"error": str(e)}, 400)
 
