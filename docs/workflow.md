@@ -115,6 +115,7 @@ Send these in the project chat, in English or Spanish. Each one is your approval
 | --- | --- |
 | `create project X` | Creates `InProgress (Not Editor Selected)/X` with the seven subfolders. Asks which loose videos in the root go to `X/Clips` and moves them. |
 | `add videos to X` | Moves the loose videos you name (or all new ones) from the root into `X/Clips`, wherever X is now. |
+| `match audio X` | Finds the interface recording that belongs to each clip in `X/Clips` (WAVs in `X/Clips/Interface`), syncs it and makes it the clip's main audio, then re-transcribes. Also works on the inbox before sorting. |
 | `transcribe X` | Runs the Whisper script on `X/Clips`, or gives you the command to run. |
 | `add editor Y` | Creates the folder `Proyecto_Y_Editor` in the root. |
 | `move X to editor Y` | Moves the whole X folder into `Proyecto_Y_Editor`. Works from InProgress, from Review (for changes), or from another editor to reassign. |

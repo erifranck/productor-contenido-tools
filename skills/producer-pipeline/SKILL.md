@@ -5,7 +5,7 @@ description: Use when sorting, naming or tracking video production files for Pro
 
 # Producer pipeline rules (agent-facing)
 
-Human-facing guides live in Notion (Producción > Plantillas, in Spanish). This skill holds the rules agents apply. The other skills in this repo do the work: `clip-sorter` (sort and move), `clip-review` (fix transcripts), `clip-cutter` (Resolve timeline), `captions` (animated captions).
+Human-facing guides live in Notion (Producción > Plantillas, in Spanish). This skill holds the rules agents apply. The other skills in this repo do the work: `audio-match` (interface audio into camera clips, before transcription), `clip-sorter` (sort and move), `clip-review` (fix transcripts), `clip-cutter` (Resolve timeline), `captions` (animated captions).
 
 ## Tracker
 - Notion page "Producción" > database "Video Projects" (data source collection://427af600-dd89-814a-9b73-000bba5ff4dd).

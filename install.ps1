@@ -3,7 +3,7 @@
 param([string]$Dst = (Join-Path $env:USERPROFILE 'clip-sorter'))
 $Src = Join-Path $PSScriptRoot 'skills'
 New-Item -ItemType Directory -Force -Path $Dst, (Join-Path $Dst 'caption_styles'), (Join-Path $Dst 'fonts') | Out-Null
-Copy-Item (Join-Path $Src 'clip-sorter\clip_sorter.py') $Dst
+Copy-Item (Join-Path $Src 'clip-sorter\clip_sorter.py'), (Join-Path $Src 'audio-match\audio_match.py') $Dst
 Copy-Item (Join-Path $Src 'clip-review\review.py'), (Join-Path $Src 'clip-review\review.html'), (Join-Path $Src 'clip-review\Revisar clips.bat') $Dst
 Copy-Item (Join-Path $Src 'clip-cutter\clip_cutter.py'), (Join-Path $Src 'captions\captions.py') $Dst
 New-Item -ItemType Directory -Force -Path (Join-Path $Dst 'assets') | Out-Null

@@ -401,6 +401,15 @@ def cmd_scan(cfg, a):
     log(f"\nPlan written to {out}. Fill in 'project' (and 'is_new') per group, then run: apply")
 
 # ---------------------------------------------------------------- apply (local)
+def move_interface_audio(report: Path, p: Path, dry):
+    """A clip synced by audio_match.py: bring its interface recording along into Clips/Interface/."""
+    if not report.exists(): return
+    try: src = Path(json.loads(report.read_text()).get("interface_path") or "")
+    except (OSError, ValueError): return
+    if src.is_file(): safe_move(src, p / "Clips" / "Interface", dry)
+    elif src.name and not (p / "Clips" / "Interface" / src.name).exists():
+        log(f"  {src.name} (interface audio) was already moved with another project")
+
 def cmd_apply(cfg, a):
     work = cfg["work"]
     plan = json.loads((work / "plan.json").read_text())
@@ -419,8 +428,10 @@ def cmd_apply(cfg, a):
             src = cfg["inbox"] / clip
             if not src.exists(): log(f"  skip {clip} (not in inbox)"); continue
             safe_move(src, p / "Clips", a.dry_run)
+            move_interface_audio(work / (Path(clip).stem + ".audiomatch.json"), p, a.dry_run)
             for ext, sub in ((".txt", "Transcription"), (".srt", "Transcription"),
-                             (".description.md", "Descriptions"), (".vision.json", "Descriptions")):
+                             (".description.md", "Descriptions"), (".vision.json", "Descriptions"),
+                             (".audiomatch.json", "Descriptions")):
                 t = work / (Path(clip).stem + ext)
                 if t.exists(): safe_move(t, p / sub, a.dry_run)
     if not a.dry_run:
@@ -442,6 +453,7 @@ def cmd_push(cfg, a):
         # name appended; its transcript/description files get the same new stem
         rename = {}
         for c in (sp / "Clips").glob("*") if (sp / "Clips").exists() else []:
+            if not c.is_file(): continue                    # Clips/Interface/ (audio_match.py)
             t = dst / "Clips" / c.name
             if t.exists() and t.stat().st_size != c.stat().st_size:
                 new = f"{c.stem}_{cfg['machine']}"

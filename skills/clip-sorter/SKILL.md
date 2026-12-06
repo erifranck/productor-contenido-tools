@@ -21,6 +21,7 @@ Script: `clip_sorter.py` in this folder (installed copy: `~/clip-sorter/clip_sor
 
 ## Steps
 
+0. If the user recorded audio on the audio interface, run the [audio-match](../audio-match/SKILL.md) skill first (interface WAVs in `ClipInbox/Interface/`), so Whisper hears the good audio.
 1. Run `scan`. Read `plan.json` and show the user each group: clip names, a one-line summary from the transcript, and the suggested existing project if any.
 2. Ask the user for one name per group in a single message (pattern `YYYY-MM-DD_ShortName`, no spaces). Never invent names.
 3. Write the names into `plan.json`, run `apply`, then `push`.
@@ -29,5 +30,6 @@ Script: `clip_sorter.py` in this folder (installed copy: `~/clip-sorter/clip_sor
 ## Rules
 
 - Nothing is overwritten: a clash gets the machine name appended (`C0001_windows.MP4`).
+- Interface recordings matched by audio-match travel with their clips into `Clips/Interface/`; the match report goes to `Descriptions/`.
 - Template folders: Clips, B-Roll, SFX, Music, Transcription, Descriptions, Animations, Guion, plus `project.json` (mirrors the Notion "Video Projects" row; see the producer-pipeline skill).
 - Only the small text files are read from Drive, never videos.
