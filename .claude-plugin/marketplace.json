@@ -1,0 +1,13 @@
+{
+  "name": "erifranck-tools",
+  "description": "erifranck's Claude Code plugins for video production.",
+  "owner": { "name": "erifranck", "url": "https://github.com/erifranck" },
+  "plugins": [
+    {
+      "name": "productor-contenido",
+      "source": "./",
+      "description": "Clip sorting, audio match, transcript review, timeline cutting and animated captions for the Proyectos para Editores pipeline.",
+      "category": "productivity"
+    }
+  ]
+}

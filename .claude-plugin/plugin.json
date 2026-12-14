@@ -1,0 +1,8 @@
+{
+  "name": "productor-contenido",
+  "displayName": "Productor de Contenido",
+  "description": "Video production skills: sort raw clips into projects, match interface audio, review transcripts, cut DaVinci Resolve / Premiere timelines and render animated captions.",
+  "author": { "name": "erifranck", "url": "https://github.com/erifranck" },
+  "repository": "https://github.com/erifranck/productor-contenido-tools",
+  "keywords": ["video", "davinci-resolve", "premiere", "whisper", "captions", "google-drive"]
+}

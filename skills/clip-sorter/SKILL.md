@@ -7,6 +7,8 @@ description: Sort raw recordings from the local ClipInbox into named video proje
 
 Script: `clip_sorter.py` in this folder (installed copy: `~/clip-sorter/clip_sorter.py`, run with `~/clip-sorter/.venv/bin/python`). Setup per computer: [SETUP.md](SETUP.md).
 
+If `~/clip-sorter/` is missing or older than this plugin, copy the scripts there first: `bash "${CLAUDE_PLUGIN_ROOT}/install.sh"` on macOS, `powershell -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/install.ps1"` on Windows. It never touches `.venv` or `~/.clip_sorter.json`.
+
 ## Commands
 
 | Command | What it does |
