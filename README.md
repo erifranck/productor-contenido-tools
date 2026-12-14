@@ -14,6 +14,7 @@ skills/
 └── captions/            animated caption overlay on V2 (captions.py + caption_styles/ + fonts/)
 docs/                    workflow (incl. tested editing flow), backlog, Drive snapshot, research notes
 install.sh / install.ps1 copy the scripts into ~/clip-sorter on a computer
+.claude-plugin/          plugin manifest + marketplace file (install with /plugin)
 ```
 
 ## Pipeline
@@ -35,7 +36,20 @@ record ─▶ ~/ClipInbox ─(audio-match)─scan─▶ plan.json ─apply─▶
 | [clip-cutter](skills/clip-cutter/SKILL.md) | Finds a topic in a long recording, cuts on sentence boundaries, removes pauses (where Whisper and ffmpeg agree), and exports `.fcpxml` (Resolve), FCP7 `.xml` (Premiere), `.srt`, markers and a report. |
 | [captions](skills/captions/SKILL.md) | Renders animated captions as a transparent PNG-in-MOV clip on V2 (Resolve reads its alpha; it ignored ffmpeg ProRes alpha). Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default) and **explosive** (1-2 huge words with an elastic pop). Saved looks are presets in `caption_presets/`, made in the review editor's **🎬 Animaciones** page. Bundled font: Inter (OFL). |
 
-## Install on a computer
+## Install in Claude Code (plugin)
+
+The repo is its own plugin marketplace. In a Claude Code session:
+
+```
+/plugin marketplace add erifranck/productor-contenido-tools
+/plugin install productor-contenido@erifranck-tools
+```
+
+(Same from a terminal: `claude plugin marketplace add erifranck/productor-contenido-tools` then `claude plugin install productor-contenido@erifranck-tools`.) The six skills then load in every session, named `productor-contenido:<skill>`. To get new commits run `claude plugin marketplace update erifranck-tools` then `claude plugin update productor-contenido@erifranck-tools`, or turn on auto-update for the marketplace under **Marketplaces** in `/plugin`.
+
+The plugin carries the skills; the scripts still run from `~/clip-sorter` with its own venv. The first time, ask Claude to set up clip-sorter (it runs the plugin's `install.sh` / `install.ps1`), or use the manual steps below.
+
+## Install on a computer (scripts)
 
 ```bash
 git clone <this repo> && cd productor-contenido-tools
