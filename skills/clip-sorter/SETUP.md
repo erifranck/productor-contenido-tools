@@ -26,7 +26,7 @@ Each project gets: Clips, B-Roll, SFX, Music, Transcription, Descriptions, Anima
 
 ## 2. Day to day
 
-1. Save or copy your recordings into **ClipInbox**.
+1. Save or copy your recordings into **ClipInbox**. Audio-interface recordings go into **ClipInbox/Interface** (or loose in ClipInbox); then run `audio_match.py` so each camera clip gets the interface audio before transcription.
 2. `clip_sorter.py scan`: transcribes and describes the clips, groups them, and suggests matches with projects already in Drive. Only the small text files are read from Drive, never videos.
 3. Name each group (Claude asks you, or you edit `ClipStaging/.work/plan.json`), then `clip_sorter.py apply`.
 4. `clip_sorter.py push`: copies to Drive and checks each file's size. It deletes the local copy only after that check passes (`--keep-local` keeps it). Drive for desktop uploads in the background.

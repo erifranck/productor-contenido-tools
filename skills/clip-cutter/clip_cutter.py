@@ -192,7 +192,7 @@ def probe(path: Path):
 def levels(path: Path, hop=0.02, rate=8000):
     """Loudness in dB every `hop` seconds (pure Python, ffmpeg decodes)."""
     from array import array
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "1",
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1",
                         "-ar", str(rate), "-f", "f32le", "-"], capture_output=True)
     a = array("f"); a.frombytes(r.stdout[: len(r.stdout) // 4 * 4])
     n = int(hop * rate)

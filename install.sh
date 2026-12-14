@@ -5,7 +5,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")/skills" && pwd)"
 DST="${1:-$HOME/clip-sorter}"
 mkdir -p "$DST"
-cp "$SRC"/clip-sorter/clip_sorter.py "$DST"/
+cp "$SRC"/clip-sorter/clip_sorter.py "$SRC"/audio-match/audio_match.py "$DST"/
 cp "$SRC"/clip-review/review.py "$SRC"/clip-review/review.html "$SRC"/clip-review/"Revisar clips.command" "$DST"/
 cp "$SRC"/clip-cutter/clip_cutter.py "$SRC"/captions/captions.py "$DST"/
 mkdir -p "$DST"/assets && cp "$SRC"/clip-cutter/assets/COMO_IMPORTAR.pdf "$DST"/assets/
