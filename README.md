@@ -12,7 +12,7 @@ skills/
 ├── clip-review/         fix transcripts and descriptions next to the video (review.py)
 ├── clip-cutter/         topic → Resolve/Premiere timeline, pauses removed (clip_cutter.py)
 └── captions/            animated caption overlay on V2 (captions.py + caption_styles/ + fonts/)
-docs/                    workflow, Drive snapshot, research notes
+docs/                    workflow (incl. tested editing flow), backlog, Drive snapshot, research notes
 install.sh / install.ps1 copy the scripts into ~/clip-sorter on a computer
 ```
 
@@ -55,7 +55,9 @@ Then follow [SETUP.md](skills/clip-sorter/SETUP.md) once per computer (venv, `pi
 - Notion tracker rules and naming convention (producer-pipeline).
 - Audio match (interface audio into camera clips), tested on synthetic takes built from real recordings: sync within 1 ms, 80 ppm drift corrected over 10 minutes.
 
-**Pending**
+**Pending** (full spec for each item in [docs/backlog.md](docs/backlog.md))
+- Section transitions on hold until the brand palette and frame-by-frame animations arrive.
+- Punch-in zooms and behind-you captions ([PR #1](https://github.com/erifranck/productor-contenido-tools/pull/1)) not yet tested in Resolve.
 - First full `scan` → `push` run on real recordings from the inbox.
 - Audio match on a real camera clip + interface WAV, and check the two-track `.mov` in Resolve.
 - Open the exported FCPXML in a real DaVinci Resolve and confirm relinking (so far checked with OpenTimelineIO).
