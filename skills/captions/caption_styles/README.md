@@ -8,6 +8,7 @@ No animation library is involved: [Pillow](https://pillow.readthedocs.io/) draws
 |---|---|
 | `prompter` | Teleprompter: lines scroll up, upcoming words dimmed, each word bounces in and lights up |
 | `explosive` | 1-2 words at a time, huge, all caps; elastic pop, shake and tilt; key words get their own beat |
+| `behind` | 1-2 huge words at head height, clean pop; with `"behind": true` the speaker cutout covers them |
 
 ## Write a new style
 

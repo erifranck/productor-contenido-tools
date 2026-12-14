@@ -11,6 +11,7 @@ Commands
   sentences  WORDS            Numbered sentence list (--from/--to, --search "topic")
   from-srt   SRT VIDEO       Approximate word timings from an existing .srt (no Whisper needed)
   export     PLAN             Plan JSON -> Timeline/<name>.fcpxml, .xml, .srt, .md
+  stills     PLAN             A few finished-looking frames (zooms, captions, cutout) to approve before export
 
 Outputs of `export`, in <project>/Timeline/ (or --out):
   <name>.fcpxml        DaVinci Resolve: File > Import > Timeline
@@ -18,6 +19,11 @@ Outputs of `export`, in <project>/Timeline/ (or --out):
   <name>.srt           Captions on the cut's timeline (Resolve: import into Media Pool, drag to subtitle track)
   <name>.words.json    Word timings re-timed to the cut, for the captions step
   <name>.md            Report: text kept, joins, removed pauses, total length
+
+With "zoom" in the plan, clips where the speaker talks to camera alternate wide / tight framing at
+each cut (punch-in), aimed at the face, as a Zoom/Position on each clip that the editor can change.
+With "captions": {"behind": true}, <name>.cutout.mov (the speaker over transparency) goes on V3 above
+the captions on V2, so the words pass behind the speaker. Both use vision.py (needs mediapipe).
 
 Only needs Python 3.9+ and ffprobe. `transcribe` also needs faster-whisper.
 """
@@ -401,8 +407,17 @@ def file_url(p: Path):
     if re.match(r"^[A-Za-z]:/", s): s = "/" + s            # Windows drive letter
     return "file://" + quote(s, safe="/:")
 
-def write_fcpxml(name, src, media, clips, markers, path, overlay=None):
+def fcpx_transform(z, media):
+    """Punch-in as FCPXML adjust-transform. Position is in % of the frame height, y up."""
+    if not z: return ""
+    import vision
+    dx, dy = vision.zoom_shift(z)
+    px, py = dx * media["width"] / media["height"] * 100, -dy * 100
+    return f'<adjust-transform position="{px:.4f} {py:.4f}" scale="{z["scale"]:.4f} {z["scale"]:.4f}"/>'
+
+def write_fcpxml(name, src, media, clips, markers, path, overlay=None, zooms=None, cutout=None):
     fps = media["fps"]
+    zooms = zooms or [None] * len(clips)
     total = sum(c["out"] - c["in"] for c in clips)
     dur_src = math.floor(media["duration"] * fps)
     x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!DOCTYPE fcpxml>", '<fcpxml version="1.9">',
@@ -417,6 +432,9 @@ def write_fcpxml(name, src, media, clips, markers, path, overlay=None):
         x += [f'    <format id="r4" frameDuration="{rt(1, ofps)}" width="{media["width"]}" height="{media["height"]}"/>',
               f'    <asset id="r3" name="{escape(overlay.stem)}" start="0s" duration="{rt(total, fps)}" hasVideo="1" hasAudio="0" format="r4">',
               f'      <media-rep kind="original-media" src="{escape(file_url(overlay))}"/>', "    </asset>"]
+    if cutout:                                       # speaker cut out over transparency, same rate as the cut
+        x += [f'    <asset id="r5" name="{escape(cutout.stem)}" start="0s" duration="{rt(total, fps)}" hasVideo="1" hasAudio="0" format="r1">',
+              f'      <media-rep kind="original-media" src="{escape(file_url(cutout))}"/>', "    </asset>"]
     x += ["  </resources>",
          f'  <library><event name="{escape(name)}"><project name="{escape(name)}">',
          f'    <sequence format="r1" duration="{rt(total, fps)}" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">',
@@ -426,9 +444,14 @@ def write_fcpxml(name, src, media, clips, markers, path, overlay=None):
         d = c["out"] - c["in"]
         x.append(f'        <asset-clip name="{escape(src.stem)} [{i}]" ref="r2" offset="{rt(rec, fps)}" '
                  f'start="{rt(c["in"], fps)}" duration="{rt(d, fps)}" format="r1" tcFormat="NDF">')
+        if zooms[i - 1]: x.append("          " + fcpx_transform(zooms[i - 1], media))
         if overlay and i == 1:                       # captions overlay on V2, connected to the first clip
             x.append(f'          <asset-clip name="{escape(overlay.stem)}" ref="r3" lane="1" offset="{rt(c["in"], fps)}" '
                      f'start="0s" duration="{rt(total, fps)}" format="r4"/>')
+        if cutout:                                   # V3: the matching piece of the cutout, same zoom as V1
+            x.append(f'          <asset-clip name="{escape(cutout.stem)} [{i}]" ref="r5" lane="2" offset="{rt(c["in"], fps)}" '
+                     f'start="{rt(rec, fps)}" duration="{rt(d, fps)}" format="r1">'
+                     + fcpx_transform(zooms[i - 1], media) + "</asset-clip>")
         for m in markers:
             if c["in"] <= m["frame"] < c["out"]:
                 x.append(f'          <marker start="{rt(m["frame"], fps)}" duration="{rt(1, fps)}" value="{escape(m["note"])}"/>')
@@ -438,8 +461,20 @@ def write_fcpxml(name, src, media, clips, markers, path, overlay=None):
     Path(path).write_text("\n".join(x) + "\n", encoding="utf-8")
 
 # ---------------------------------------------------------------- FCP7 XML (Premiere)
-def write_xmeml(name, src, media, clips, markers, path, overlay=None):
+def xmeml_motion(z, media):
+    """Punch-in as the Basic Motion filter (scale %, centre offset as a fraction of the frame)."""
+    if not z: return ""
+    import vision
+    dx, dy = vision.zoom_shift(z)
+    return ("<filter><effect><name>Basic Motion</name><effectid>basic</effectid><effectcategory>motion</effectcategory>"
+            "<effecttype>motion</effecttype><mediatype>video</mediatype>"
+            f"<parameter><parameterid>scale</parameterid><name>Scale</name><value>{z['scale'] * 100:.2f}</value></parameter>"
+            f"<parameter><parameterid>center</parameterid><name>Center</name><value><horiz>{dx:.5f}</horiz>"
+            f"<vert>{dy:.5f}</vert></value></parameter></effect></filter>")
+
+def write_xmeml(name, src, media, clips, markers, path, overlay=None, zooms=None, cutout=None):
     fps = media["fps"]
+    zooms = zooms or [None] * len(clips)
     tb, ntsc = round(float(fps)), "TRUE" if fps.denominator == 1001 else "FALSE"
     rate = f"<rate><timebase>{tb}</timebase><ntsc>{ntsc}</ntsc></rate>"
     dur_src = math.floor(media["duration"] * fps)
@@ -461,7 +496,7 @@ def write_xmeml(name, src, media, clips, markers, path, overlay=None):
                      f"<in>{m['frame']}</in><out>-1</out></marker>" for m in markers if c["in"] <= m["frame"] < c["out"])
         links = (f"<link><linkclipref>v{i}</linkclipref><mediatype>video</mediatype><trackindex>1</trackindex><clipindex>{i}</clipindex></link>"
                  f"<link><linkclipref>a{i}</linkclipref><mediatype>audio</mediatype><trackindex>1</trackindex><clipindex>{i}</clipindex></link>") if media["audio"] else ""
-        v.append(f'<clipitem id="v{i}">{common}{file_el(i == 1)}{mk}{links}</clipitem>')
+        v.append(f'<clipitem id="v{i}">{common}{file_el(i == 1)}{xmeml_motion(zooms[i - 1], media)}{mk}{links}</clipitem>')
         if media["audio"]:
             a.append(f'<clipitem id="a{i}">{common}<file id="file-1"/><sourcetrack><mediatype>audio</mediatype>'
                      f"<trackindex>1</trackindex></sourcetrack>{links}</clipitem>")
@@ -471,10 +506,25 @@ def write_xmeml(name, src, media, clips, markers, path, overlay=None):
     x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!DOCTYPE xmeml>", '<xmeml version="5">',
          f'<sequence id="seq-1"><name>{escape(name)}</name><duration>{total}</duration>{rate}',
          f"<timecode>{rate}<string>00:00:00:00</string><frame>0</frame><displayformat>NDF</displayformat></timecode>",
-         f"<media><video>{fmt}<track>{''.join(v)}</track>{overlay_track(overlay, rate, total, media)}</video>",
+         f"<media><video>{fmt}<track>{''.join(v)}</track>{overlay_track(overlay, rate, total, media)}"
+         f"{cutout_track(cutout, rate, total, media, clips, zooms)}</video>",
          f"<audio><track>{''.join(a)}</track></audio></media>" if a else "<audio/></media>",
          "</sequence></xmeml>"]
     Path(path).write_text("\n".join(x) + "\n", encoding="utf-8")
+
+def cutout_track(cutout, rate, total, media, clips, zooms):
+    if not cutout: return ""
+    items, rec = [], 0
+    for i, c in enumerate(clips, 1):
+        d = c["out"] - c["in"]
+        f = (f'<file id="file-3"><name>{escape(cutout.name)}</name><pathurl>{escape(file_url(cutout))}</pathurl>{rate}'
+             f"<duration>{total}</duration><media><video><samplecharacteristics>{rate}<width>{media['width']}</width>"
+             f"<height>{media['height']}</height></samplecharacteristics></video></media></file>") if i == 1 else '<file id="file-3"/>'
+        items.append(f'<clipitem id="cut-{i}"><name>{escape(cutout.stem)}</name><duration>{total}</duration>{rate}'
+                     f"<start>{rec}</start><end>{rec + d}</end><in>{rec}</in><out>{rec + d}</out>{f}"
+                     f"{xmeml_motion(zooms[i - 1], media)}<alphatype>straight</alphatype></clipitem>")
+        rec += d
+    return f"<track>{''.join(items)}</track>"
 
 def overlay_track(overlay, rate, total, media):
     if not overlay: return ""
@@ -486,7 +536,7 @@ def overlay_track(overlay, rate, total, media):
             f"<alphatype>straight</alphatype></clipitem></track>")
 
 # ---------------------------------------------------------------- export
-def cmd_export(a):
+def load_plan(a):
     plan_path = Path(a.plan).resolve()
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     base = plan_path.parent
@@ -497,7 +547,48 @@ def cmd_export(a):
     sil = silences(src, plan.get("silence_db")) if media["audio"] and not a.no_silencedetect else None
     fine = silences(src, plan.get("silence_db"), 0.08) if sil is not None else None
     clips, removed = build_clips(plan, words, sents, media, sil, fine)
+    return plan, base, src, words, sents, media, clips, removed
+
+def import_captions():
+    try: import captions as cap
+    except ModuleNotFoundError:   # repo layout: skills/captions/ next to skills/clip-cutter/
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "captions"))
+        import captions as cap
+    return cap
+
+def caption_style(plan, base):
+    style = (plan.get("captions") or {}).get("style", {})
+    if isinstance(style, str): style = json.loads((base / style).read_text(encoding="utf-8"))
+    return dict(style)
+
+def look(plan, src, clips, media):
+    """Faces, punch-in zooms and the behind-you caption height, when the plan asks for them."""
+    cp, zc = plan.get("captions") or {}, plan.get("zoom")
+    behind = bool(cp.get("behind"))
+    if not (zc or behind): return None, [None] * len(clips), None
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import vision
+    zc = {"scale": zc} if isinstance(zc, (int, float)) and zc is not True else (zc if isinstance(zc, dict) else {})
+    log("finding the face in each clip ...")
+    info = vision.analyze_clips(src, clips, media["fps"], media, zc.get("samples", 5), zc.get("min_face", 0.15))
+    zooms = vision.plan_zooms(clips, info, zc) if plan.get("zoom") else [None] * len(clips)
+    face_y = None
+    cams = [f["face"] for f in info if f["camera"] and f.get("face")] or [f["face"] for f in info if f.get("face")]
+    if cams:   # behind-you captions sit at the top of the head, so the head covers only part of the words
+        face_y = max(0.12, sorted(f[1] - f[3] * zc.get("behind_lift", 0.75) for f in cams)[len(cams) // 2])
+    return info, zooms, face_y
+
+def behind_style(plan, base, face_y):
+    style = caption_style(plan, base)
+    if (plan.get("captions") or {}).get("behind"):
+        style.setdefault("name", "behind")
+        if face_y is not None and "y" not in style: style["y"] = round(face_y, 3)
+    return style
+
+def cmd_export(a):
+    plan, base, src, words, sents, media, clips, removed = load_plan(a)
     fps = media["fps"]
+    info, zooms, face_y = look(plan, src, clips, media)
     markers = []
     for m in plan.get("markers", []):
         if "w" in m: t = words[m["w"]]["start"]
@@ -522,24 +613,26 @@ def cmd_export(a):
     tw = timeline_words(clips, words, fps)
     lines = caption_lines(tw, plan.get("caption_words", 5), plan.get("caption_chars", 28))
     link = Path(plan["link_path"]) if plan.get("link_path") else src   # media path on the editing computer
-    overlay = overlay_link = None
+    overlay = overlay_link = cutout = cutout_link = None
     (out / f"{name}.words.json").write_text(json.dumps({"source": src.name, "fps": str(fps), "words": tw},
                                             ensure_ascii=False, indent=0), encoding="utf-8")
     if plan.get("captions") and not a.no_captions:
-        try: import captions as cap
-        except ModuleNotFoundError:   # repo layout: skills/captions/ next to skills/clip-cutter/
-            sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "captions"))
-            import captions as cap
+        cap = import_captions()
         cp = plan["captions"]
-        style = cp.get("style", {})
-        if isinstance(style, str): style = json.loads((base / style).read_text(encoding="utf-8"))
+        style = behind_style(plan, base, face_y)
         overlay = ed / f"{name}.captions.mov"
         ofps = fps / 2 if fps > 40 else fps          # 30 fps overlay on a 60 fps cut: half the file size
         cap.render(out / f"{name}.words.json", overlay, media["width"], media["height"], float(ofps),
                    float(sum(c["out"] - c["in"] for c in clips) / fps), style, cp.get("bold"))
         overlay_link = (link.parent.parent / "Editable" / overlay.name) if plan.get("link_path") else overlay
-    write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link)
-    write_xmeml(name, link, media, clips, markers, ed / f"{name}.premiere.xml", overlay_link)
+        if cp.get("behind"):                          # V3: the speaker over the captions
+            import vision
+            cutout = ed / f"{name}.cutout.mov"
+            co = cp.get("cutout", {})
+            vision.render_cutout(src, clips, fps, media, cutout, co, co.get("region"))
+            cutout_link = (link.parent.parent / "Editable" / cutout.name) if plan.get("link_path") else cutout
+    write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link, zooms, cutout_link)
+    write_xmeml(name, link, media, clips, markers, ed / f"{name}.premiere.xml", overlay_link, zooms, cutout_link)
     write_srt(lines, ed / f"{name}.srt")
     if chapters:                                   # YouTube chapter list, paste into the description
         if chapters[0][0] > 0.5: chapters.insert(0, (0.0, "Intro"))
@@ -547,7 +640,8 @@ def cmd_export(a):
             "".join(f"{int(t // 3600)}:{int(t % 3600 // 60):02}:{int(t % 60):02} {title}\n" if t >= 3600 else
                     f"{int(t // 60):02}:{int(t % 60):02} {title}\n" for t, title in chapters), encoding="utf-8")
     if a.preview:
-        write_preview(src, clips, fps, ed / f"{name}.srt", ed / f"{name}.preview.mp4", overlay=overlay)
+        write_preview(src, clips, fps, ed / f"{name}.srt", ed / f"{name}.preview.mp4", overlay=overlay,
+                      zooms=zooms, cutout=cutout, media=media)
     guide = Path(__file__).resolve().parent / "assets" / "COMO_IMPORTAR.pdf"   # editor guide, copied once
     if guide.exists() and not (ed / guide.name).exists():
         import shutil; shutil.copyfile(guide, ed / guide.name)
@@ -562,6 +656,11 @@ def cmd_export(a):
                    f"{words[c['w0']]['text']} | {words[c['w1']]['text']} |")
     if chapters:
         rep += ["", "## Chapters", ""] + [f"- {int(t // 60):02}:{int(t % 60):02} {title}" for t, title in chapters]
+    if info:
+        rep += ["", "## Framing", "", "| # | Shot | Zoom |", "|---|---|---|"]
+        rep += [f"| {i} | {'camera' if f['camera'] else 'screen / no face'} | "
+                f"{'%.0f%%' % (z['scale'] * 100) if z else '100%'} |" for i, (f, z) in enumerate(zip(info, zooms), 1)]
+        if cutout: rep += ["", f"Behind-you captions: `{cutout.name}` on V3 over the captions on V2."]
     rep += ["", "## Text on the timeline", "", " ".join(w["text"] for w in tw), ""]
     if removed:
         rep += ["## Pauses removed", ""] + [f"- {r['from']:.2f}-{r['to']:.2f} ({r['to'] - r['from']:.2f} s) after \"{r['after']}\""
@@ -571,13 +670,23 @@ def cmd_export(a):
     print(json.dumps({"out": str(out), "editable": str(ed), "seconds": round(total, 2), "clips": len(clips),
                       "pauses_removed": len(removed)}))
 
-def write_preview(src, clips, fps, srt, dest, height=960, overlay=None):
-    """Small MP4 of the cut with captions burned in, to watch on the phone before opening Resolve."""
+def crop_filter(z, media):
+    """ffmpeg crop that shows what a punch-in looks like (empty string for no zoom)."""
+    if not z or not media: return ""
+    import vision
+    x, y, w, h = vision.zoom_crop(z, media["width"], media["height"])
+    return f"crop={int(w)}:{int(h)}:{int(x)}:{int(y)},"
+
+def write_preview(src, clips, fps, srt, dest, height=960, overlay=None, zooms=None, cutout=None, media=None):
+    """Small MP4 of the cut with captions burned in, to watch on the phone before opening Resolve.
+    Shows the punch-in zooms and, with a cutout, the speaker over the captions."""
+    zooms = zooms or [None] * len(clips)
+    pw = (round(media["width"] * height / media["height"] / 2) * 2) if media else -2
     args, parts, ins = [], [], []
     for i, c in enumerate(clips):                  # one seeked input per clip keeps memory low
         t0, d = float(c["in"] / fps), float((c["out"] - c["in"]) / fps)
         args += ["-ss", f"{t0:.4f}", "-t", f"{d:.4f}", "-i", str(src)]
-        parts.append(f"[{i}:v]scale=-2:{height},fps={float(fps):.3f},setpts=PTS-STARTPTS[v{i}];"
+        parts.append(f"[{i}:v]{crop_filter(zooms[i], media)}scale={pw}:{height},setsar=1,fps={float(fps):.3f},setpts=PTS-STARTPTS[v{i}];"
                      f"[{i}:a]aresample=48000,asetpts=PTS-STARTPTS,afade=t=in:d=0.01,"
                      f"afade=t=out:st={max(0, d - 0.01):.4f}:d=0.01[a{i}];")
         ins.append(f"[v{i}][a{i}]")
@@ -585,13 +694,84 @@ def write_preview(src, clips, fps, srt, dest, height=960, overlay=None):
     graph = "".join(parts) + "".join(ins) + f"concat=n={len(clips)}:v=1:a=1[cv][ca];"
     if overlay:                                    # animated captions clip on top
         args += ["-i", str(overlay)]
-        graph += f"[{len(clips)}:v]scale=-2:{height}[cap];[cv][cap]overlay=eof_action=pass[ov]"
+        graph += f"[{len(clips)}:v]scale={pw}:{height}[cap];[cv][cap]overlay=eof_action=pass[ov]"
     else:
         graph += f"[cv]subtitles='{sub}':force_style='Fontsize=14,Outline=2,MarginV=60'[ov]"
+    if cutout:                                     # speaker over the captions, each piece zoomed like V1
+        k = len(clips) + (1 if overlay else 0)
+        args += ["-i", str(cutout)]
+        graph += f";[{k}:v]split={len(clips)}" + "".join(f"[s{i}]" for i in range(len(clips))) + ";"
+        rec = 0
+        for i, c in enumerate(clips):
+            n = c["out"] - c["in"]
+            graph += (f"[s{i}]trim=start_frame={rec}:end_frame={rec + n},setpts=PTS-STARTPTS,"
+                      f"{crop_filter(zooms[i], media)}scale={pw}:{height},setsar=1[q{i}];")
+            rec += n
+        graph = graph.replace("[ov]", "[ov0]", 1)
+        graph += "".join(f"[q{i}]" for i in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[co];[ov0][co]overlay=eof_action=pass[ov]"
     r = subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *args, "-filter_complex", graph,
                         "-map", "[ov]", "-map", "[ca]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
                         "-c:a", "aac", "-b:a", "128k", str(dest)], capture_output=True, text=True)
     log(f"preview -> {dest}" if r.returncode == 0 else f"preview failed ({r.returncode}): {r.stderr[-400:]}")
+
+def cmd_stills(a):
+    """Finished-looking frames (zoom, captions, cutout) side by side, to approve before the full export."""
+    import numpy as np
+    from PIL import Image
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import vision
+    plan, base, src, words, sents, media, clips, removed = load_plan(a)
+    fps, W, H = media["fps"], media["width"], media["height"]
+    info, zooms, face_y = look(plan, src, clips, media)
+    tw = timeline_words(clips, words, fps)
+    starts, rec = [], 0
+    for c in clips: starts.append(rec); rec += c["out"] - c["in"]
+    total = rec / fps
+    if a.at: times = [float(x) for x in a.at.split(",")]
+    else:       # default: shortly after the first cuts, so the zoom changes and captions both show
+        times = [float(starts[i] / fps) + 0.6 for i in range(min(len(clips), a.count))]
+    mod = ctx = None
+    if plan.get("captions"):
+        cap = import_captions()
+        tmp = Path(a.out).with_suffix(".words.json")
+        tmp.write_text(json.dumps({"words": tw}, ensure_ascii=False), encoding="utf-8")
+        mod, ctx = cap._prepare(tmp, W, H, 30, behind_style(plan, base, face_y), plan["captions"].get("bold"))
+        tmp.unlink()
+    behind = bool((plan.get("captions") or {}).get("behind"))
+    seg = vision.Cutout(W > H, (plan.get("captions") or {}).get("cutout")) if behind else None
+    region = ((plan.get("captions") or {}).get("cutout") or {}).get("region")
+    k = a.height / H
+    tiles = []
+    for t in times:
+        i = max(j for j in range(len(clips)) if starts[j] / fps <= t + 1e-6)
+        st = float(clips[i]["in"] / fps) + t - float(starts[i] / fps)
+        rgb = vision.grab(src, st, (W, H))
+        if rgb is None: continue
+        z = zooms[i]
+        zoom = (lambda im: im.crop(tuple(int(v) for v in (lambda x, y, w, h: (x, y, x + w, y + h))(*vision.zoom_crop(z, W, H))))
+                .resize((W, H), Image.BICUBIC)) if z else (lambda im: im)
+        frame = zoom(Image.fromarray(rgb).convert("RGBA"))     # V1, zoomed like the timeline
+        if mod:                                                  # V2 captions, never zoomed
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0)); mod.draw(ctx, layer, t); frame.alpha_composite(layer)
+        if seg:                                                  # V3 cutout, zoomed like V1
+            seg.reset()
+            if region:
+                x, y, w, h = region; box = (int(x * W), int(y * H), int((x + w) * W), int((y + h) * H))
+                al = Image.new("L", (W, H), 0); al.paste(seg.alpha(np.ascontiguousarray(rgb[box[1]:box[3], box[0]:box[2]])), box[:2])
+            else: al = seg.alpha(rgb)
+            person = Image.fromarray(rgb).convert("RGBA"); person.putalpha(al); frame.alpha_composite(zoom(person))
+        frame = frame.convert("RGB").resize((max(2, int(W * k)), a.height))
+        from PIL import ImageDraw
+        ImageDraw.Draw(frame).text((8, 6), f"{t:.1f}s  clip {i + 1}  zoom {int((z['scale'] if z else 1) * 100)}%", fill=(255, 255, 0))
+        tiles.append(frame)
+    if seg: seg.close()
+    sheet = Image.new("RGB", (sum(f.width for f in tiles) + 8 * (len(tiles) - 1), a.height), (20, 20, 24))
+    x = 0
+    for f in tiles: sheet.paste(f, (x, 0)); x += f.width + 8
+    sheet.save(a.out)
+    log(f"stills -> {a.out} ({len(tiles)} frames, cut is {total:.1f}s)")
+    print(json.dumps({"out": a.out, "times": times, "zooms": [z["scale"] if z else 1.0 for z in zooms],
+                      "camera": [f["camera"] for f in info] if info else None}))
 
 def make_visible_dir(d: Path):
     """Create the output folder as a normal folder the editor can see in Finder / Explorer."""
@@ -627,9 +807,14 @@ def main():
     e.add_argument("--editable", help="folder for the files the editor opens (default <Project>/Editable)")
     e.add_argument("--no-captions", action="store_true", help="skip rendering the animated captions clip")
     e.add_argument("--preview", action="store_true", help="also render a small MP4 with captions to check the cut")
+    st = sp.add_parser("stills", help="finished-looking frames to approve before export")
+    st.add_argument("plan"); st.add_argument("--out", required=True, help="PNG contact sheet")
+    st.add_argument("--at", help="comma-separated times on the cut, in seconds (default: just after the first cuts)")
+    st.add_argument("--count", type=int, default=6); st.add_argument("--height", type=int, default=640)
+    st.add_argument("--no-silencedetect", action="store_true")
     a = p.parse_args()
     {"transcribe": cmd_transcribe, "sentences": cmd_sentences, "export": cmd_export,
-     "from-srt": cmd_from_srt}[a.cmd](a)
+     "from-srt": cmd_from_srt, "stills": cmd_stills}[a.cmd](a)
 
 if __name__ == "__main__":
     main()
