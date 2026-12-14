@@ -401,14 +401,12 @@ def cmd_scan(cfg, a):
     log(f"\nPlan written to {out}. Fill in 'project' (and 'is_new') per group, then run: apply")
 
 # ---------------------------------------------------------------- apply (local)
-def move_interface_audio(report: Path, p: Path, dry):
-    """A clip synced by audio_match.py: bring its interface recording along into Clips/Interface/."""
+def move_interface_audio(report: Path, project: Path, dry):
+    """A clip synced by audio_match.py brings its interface recording into Clips/Interface/."""
     if not report.exists(): return
-    try: src = Path(json.loads(report.read_text()).get("interface_path") or "")
+    try: recording = Path(json.loads(report.read_text()).get("interface_path") or "")
     except (OSError, ValueError): return
-    if src.is_file(): safe_move(src, p / "Clips" / "Interface", dry)
-    elif src.name and not (p / "Clips" / "Interface" / src.name).exists():
-        log(f"  {src.name} (interface audio) was already moved with another project")
+    if recording.is_file(): safe_move(recording, project / "Clips" / "Interface", dry)
 
 def cmd_apply(cfg, a):
     work = cfg["work"]
