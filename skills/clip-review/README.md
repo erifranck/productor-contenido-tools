@@ -37,6 +37,17 @@ The browser opens at http://127.0.0.1:8765. Only this computer can reach it. Sto
 - Esc plays and pauses even while typing. Alt+↑/↓ moves between lines. Ctrl/Cmd+S saves. Speed 0.5x helps with fast speech.
 - Tick **Transcripción revisada** / **Descripción revisada** when a clip is done. The project menu shows how many clips are fully reviewed.
 
+## Caption animations (🎬 Animaciones)
+The button at the top right opens the editor for the animated captions' look (the same engine `captions.py` uses for the overlay on V2):
+- **Presets guardados** and **Estilos base**: click one to load it. A preset is a style plus the knobs you changed.
+- Every knob with a slider, colour picker or field, grouped (Texto, Color, Sombra, Animación, Fuente). Changed knobs are orange; ↺ puts back the style's value.
+- The preview on the right plays the animation with your sample text (`*palabra*` marks a key word, or **Usar la frase del clip** takes what is said in the open clip). Switch **Vertical 9:16 / Horizontal 16:9** and **Fondo gris / Fotograma del clip** (the frame where the video is paused).
+  In 16:9, size, position and words-per-line changes are kept for horizontal only (marked "solo 16:9"); colours and timing change for both.
+- **💾 Guardar preset** (or Ctrl/Cmd+S) writes `caption_presets/<nombre>.json` next to `captions.py`; saving with an existing name asks before replacing. **Borrar** moves it to `caption_presets/.deleted/`.
+- Use it in a cut's plan: `"captions": {"style": {"preset": "<nombre>"}, "bold": [...]}`.
+
+It needs Pillow, so open the editor with the launchers (they use the clip sorter's `.venv`).
+
 ## What it writes
 | File | Change |
 |---|---|
