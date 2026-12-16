@@ -432,7 +432,7 @@ document.addEventListener("keydown", e => {
 let cat = null, A = { style: null, params: {}, land: {}, preset: null, aspect: "9:16", dirty: false };
 let pvTimer = null, pvAbort = null, pvUrl = null;
 const SAMPLE = "La *IA* no reemplaza tu *creatividad*, la multiplica cuando sabes qué pedirle.";
-const GROUPS = ["Texto", "Color", "Sombra", "Animación", "Fuente", "Otros"];
+const GROUPS = ["Texto", "Color", "Sombra", "Animación", "Mezcla", "Fuente", "Otros"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const clone = o => o === undefined ? undefined : JSON.parse(JSON.stringify(o));
 const styleOf = n => cat.styles.find(s => s.name === n);
