@@ -98,7 +98,11 @@ Words pass behind the speaker. Add `"behind": true` to the plan's `captions`:
 
 This picks the `behind` caption style (big words, 1-2 at a time) at the speaker's head height (found by the face detector; set `style.y` to override, or `zoom.behind_lift` to move it), and renders `Editable/<name>.cutout.mov`: the speaker cut out over transparency, which goes on **V3 above the captions on V2**, piece by piece with the same zoom as each V1 clip. Resolve free has no Magic Mask; this clip replaces it. Optional `captions.cutout`: `region` `[x, y, w, h]` (0-1) to cut out only part of the frame (the webcam box of a stream layout), `codec: "hevc"` for a ~30x smaller file on a Mac (HEVC with alpha; the default PNG-in-MOV works everywhere but is ~2-3 GB a minute at 720p60), `feather`, `choke`, `smooth`, `low`/`high` for the mask edge.
 
-## 5d. Approve with stills first
+## 5d. Caption mood and editable titles (optional)
+
+`"style": {"name": "dynamic"}` mixes caption styles by how each phrase is said (export measures loudness and pitch per word) and `"titles": true` adds the captions as editable Text+ titles on the top track of the `.fcpxml`, to animate by hand in Resolve. Both are in the captions skill.
+
+## 5e. Approve with stills first
 
 Before a full export (the cutout takes a few minutes), show the user finished-looking frames:
 

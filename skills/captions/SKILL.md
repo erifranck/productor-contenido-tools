@@ -50,9 +50,33 @@ The user makes presets in the review editor (clip-review): **🎬 Animaciones** 
 Pick with `style.name`; `python3 captions.py --list` shows what exists. Each style is a file in `caption_styles/` (see its README to add one).
 - `prompter`: teleprompter scroll, upcoming words dimmed, bounce + accent on the spoken word. Talking, explaining.
 - `explosive`: 1-2 huge words, all caps, elastic pop, shake and tilt; key words get their own beat in `bold_color`. Hooks, punchlines, fast edits.
+- `bounce`: 2-3 words per line, each drops in and bounces on the line like a ball (squashes when it lands); spoken word in `accent`. Energetic talking, lists, upbeat explanations.
+- `dynamic`: mixes the others phrase by phrase, from how each phrase is said and what it says (see **Dynamic captions** below). Use when the user wants captions that follow the mood of the message.
 - `behind`: huge words at head height that pass behind the speaker. Use `"behind": true` in the plan's captions (clip-cutter skill, step 5c): it also renders the speaker cutout on V3.
 
 Before a full render, check a style with stills: `python3 captions.py <words.json> /tmp/s.png --size 540x960 --stills 0.5,1,2,3 --style s.json --bold b.json`.
+
+## Dynamic captions
+
+`"style": {"name": "dynamic"}` picks a style for every phrase (a sentence, or the words between commas and pauses):
+
+- **Voice**: `clip_cutter.py export` measures each word's loudness (`loud`, dB) and pitch (`pitch`, Hz) into `<name>.words.json` when the style is dynamic. Louder and higher than the speaker's usual raises the score.
+- **Words**: a key (bold) word, `!`, `?` and short punchy phrases raise it too.
+
+The score gives a mood, and the mood a style: `calm` (prompter) under `lift_at`, `lift` (bounce) from `lift_at`, `peak` (explosive) from `peak_at`. A phrase shorter than `min_seconds` keeps the previous mood unless it peaks, so the look doesn't jump every second. The export report (`Timeline/<name>.md`, **Dynamic captions**) lists each phrase with its mood: read it before reporting, and if a punchline came out calm, lower `peak_at` or make its word bold.
+
+```json
+"style": {"name": "dynamic", "bold_color": "#FFD23F",
+          "moods": {"calm": "prompter", "lift": "bounce", "peak": "explosive"},
+          "lift_at": 0.55, "peak_at": 1.3, "min_seconds": 1.0, "voice_weight": 1.0,
+          "explosive": {"size": 0.18}, "prompter": {"y": 0.7}}
+```
+
+Any style can be a mood (`"peak": "behind"` needs `"behind": true` for the cutout). A block named after a style tunes only that style; fonts and colours at the top apply to all. `voice_weight: 0` lets only the words decide (also what the review editor's preview does: its sample text has no audio).
+
+## Editable titles in Resolve (animate by hand)
+
+`"captions": {"titles": true, ...}` also puts every caption line on the top video track of `<name>.fcpxml` as a title, in the style's font, colours (key words in `bold_color`) and height. Resolve imports each as an editable **Text+**: change the text, keyframe it in the Inspector, or open it in the Fusion page to build a new animation, then save it as a Fusion macro to reuse. Disable V2 (the rendered `.captions.mov`) while you work on the titles, or export with `--no-captions` to skip rendering it. The fonts must be installed on the editing computer (Inter is in `~/clip-sorter/fonts/`). Premiere's `.premiere.xml` doesn't get them.
 
 ## Horizontal (16:9)
 

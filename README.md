@@ -24,7 +24,7 @@ record ─▶ ~/ClipInbox ─(audio-match)─scan─▶ plan.json ─apply─▶
           (clip-sorter: faster-whisper + Qwen2.5-VL via Ollama)                        │
                                                           clip-review: fix transcript ◀┘
                                                           clip-cutter: <Project>/Timeline/<name>.fcpxml  ─▶ DaVinci Resolve
-                                                          captions:    <name>.captions.mov on V2 (prompter / explosive)
+                                                          captions:    <name>.captions.mov on V2 (prompter / bounce / explosive / dynamic)
 ```
 
 | Skill | What it does |
@@ -34,7 +34,7 @@ record ─▶ ~/ClipInbox ─(audio-match)─scan─▶ plan.json ─apply─▶
 | [clip-sorter](skills/clip-sorter/SKILL.md) | `init`, `scan`, `apply`, `push`, `index`, `assign`, `status`. Local transcription and vision description, grouping by topic, matching to existing Drive projects using only small text files, project template, size-verified push. macOS and Windows. [Setup](skills/clip-sorter/SETUP.md). |
 | [clip-review](skills/clip-review/SKILL.md) | Local web page (double-click `Revisar clips.command` / `.bat`) with the transcript next to the video: seek, edit, split, merge, retime, save back into the project with originals kept. Also edits caption animation presets with a live preview (🎬 Animaciones). |
 | [clip-cutter](skills/clip-cutter/SKILL.md) | Finds a topic in a long recording, cuts on sentence boundaries, removes pauses (where Whisper and ffmpeg agree), and exports `.fcpxml` (Resolve), FCP7 `.xml` (Premiere), `.srt`, markers and a report. |
-| [captions](skills/captions/SKILL.md) | Renders animated captions as a transparent PNG-in-MOV clip on V2 (Resolve reads its alpha; it ignored ffmpeg ProRes alpha). Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default) and **explosive** (1-2 huge words with an elastic pop). Saved looks are presets in `caption_presets/`, made in the review editor's **🎬 Animaciones** page. Bundled font: Inter (OFL). |
+| [captions](skills/captions/SKILL.md) | Renders animated captions as a transparent PNG-in-MOV clip on V2 (Resolve reads its alpha; it ignored ffmpeg ProRes alpha). Styles are one file each in `caption_styles/`: **prompter** (teleprompter scroll, bounce, bold/thin by idea, the default), **bounce** (words drop in and bounce like a ball), **explosive** (1-2 huge words with an elastic pop), **behind** and **dynamic** (picks a style per phrase from the voice's loudness and pitch and the key words). `"titles": true` also exports the captions as editable Text+ titles for Resolve. Saved looks are presets in `caption_presets/`, made in the review editor's **🎬 Animaciones** page. Bundled font: Inter (OFL). |
 
 ## Install in Claude Code (plugin)
 
@@ -65,12 +65,13 @@ Then follow [SETUP.md](skills/clip-sorter/SETUP.md) once per computer (venv, `pi
 - Clip sorter, local-first (inbox → staging → Drive), with cross-computer conflict handling.
 - Review editor with double-click launchers for macOS and Windows.
 - Clip cutter with Resolve FCPXML and Premiere XML export, tested on a real recording (`2026-11-30_IAenAnimacion`: a 1:19 cut in 17 clips with HOOK / BODY / CONCLUSION markers).
-- Animated captions on V2, prompter and explosive styles, with a guide for writing new ones.
+- Animated captions on V2, prompter, bounce and explosive styles, with a guide for writing new ones; a dynamic mode that mixes them by the voice.
 - Notion tracker rules and naming convention (producer-pipeline).
 - Audio match (interface audio into camera clips), tested on synthetic takes built from real recordings: sync within 1 ms, 80 ppm drift corrected over 10 minutes.
 
 **Pending** (full spec for each item in [docs/backlog.md](docs/backlog.md))
 - Section transitions on hold until the brand palette and frame-by-frame animations arrive.
+- Editable Text+ caption titles (`"titles": true`) not yet opened in a real Resolve.
 - Punch-in zooms and behind-you captions ([PR #1](https://github.com/erifranck/productor-contenido-tools/pull/1)) not yet tested in Resolve.
 - First full `scan` → `push` run on real recordings from the inbox.
 - Audio match on a real camera clip + interface WAV, and check the two-track `.mov` in Resolve.

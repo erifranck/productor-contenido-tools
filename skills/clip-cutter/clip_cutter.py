@@ -195,14 +195,41 @@ def probe(path: Path):
             "audio": au is not None, "channels": int(au.get("channels", 2)) if au else 0,
             "rate": int(au.get("sample_rate", 48000)) if au else 48000, "timecode": tc}
 
+_AUDIO = {}
+def audio(path: Path, rate=8000):
+    """Mono float samples of the first audio track (ffmpeg decodes), cached per file."""
+    from array import array
+    if (path, rate) not in _AUDIO:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1",
+                            "-ar", str(rate), "-f", "f32le", "-"], capture_output=True)
+        samples = array("f"); samples.frombytes(r.stdout[: len(r.stdout) // 4 * 4])
+        _AUDIO[(path, rate)] = samples
+    return _AUDIO[(path, rate)]
+
 def levels(path: Path, hop=0.02, rate=8000):
     """Loudness in dB every `hop` seconds (pure Python, ffmpeg decodes)."""
-    from array import array
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:a:0", "-vn", "-ac", "1",
-                        "-ar", str(rate), "-f", "f32le", "-"], capture_output=True)
-    a = array("f"); a.frombytes(r.stdout[: len(r.stdout) // 4 * 4])
-    n = int(hop * rate)
+    a, n = audio(path, rate), int(hop * rate)
     return [10 * math.log10(sum(x * x for x in a[i:i + n]) / n + 1e-12) for i in range(0, len(a) - n, n)], hop
+
+def pitch_hz(window, rate, low=75, high=400):
+    """Voice pitch of a short window by autocorrelation; 0 when it is not voiced."""
+    mean = sum(window) / len(window)
+    x = [v - mean for v in window]
+    energy = sum(v * v for v in x)
+    if energy < 1e-6: return 0.0
+    best, lag = max((sum(x[i] * x[i + lag] for i in range(len(x) - lag)), lag) for lag in range(rate // high, rate // low + 1))
+    return round(rate / lag, 1) if best > 0.3 * energy else 0.0
+
+def prosody(path: Path, words, rate=8000):
+    """Adds "loud" (dB) and "pitch" (Hz, 0 = unvoiced) to each word, for the dynamic captions."""
+    samples, half = audio(path, rate), int(0.032 * rate)
+    for w in words:
+        mid = int((w["start"] + w["end"]) / 2 * rate)
+        window = samples[max(0, mid - half):mid + half]
+        if len(window) < half: continue
+        w["loud"] = round(10 * math.log10(sum(v * v for v in window) / len(window) + 1e-12), 1)
+        w["pitch"] = pitch_hz(window, rate)
+    log(f"measured loudness and pitch of {len(words)} words")
 
 _LEVELS = {}
 def silences(path: Path, noise_db=None, min_len=0.3):
@@ -363,7 +390,8 @@ def timeline_words(clips, words, fps):
             s, e = max(w["start"], t_in), min(w["end"], t_out)
             if e > s and (k, id(c["range"])) not in seen:  # a word split by a pause shows once
                 seen.add((k, id(c["range"])))
-                out.append({"text": w["text"], "start": round(base + s - t_in, 3), "end": round(base + e - t_in, 3)})
+                out.append({"text": w["text"], "start": round(base + s - t_in, 3), "end": round(base + e - t_in, 3),
+                            **{k: w[k] for k in ("loud", "pitch") if k in w}})
         rec += c["out"] - c["in"]
     return out
 
@@ -415,7 +443,41 @@ def fcpx_transform(z, media):
     px, py = dx * media["width"] / media["height"] * 100, -dy * 100
     return f'<adjust-transform position="{px:.4f} {py:.4f}" scale="{z["scale"]:.4f} {z["scale"]:.4f}"/>'
 
-def write_fcpxml(name, src, media, clips, markers, path, overlay=None, zooms=None, cutout=None):
+TITLE_UID = ".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"
+
+def fcpx_color(hex_color, alpha=1.0):
+    h = hex_color.lstrip("#")
+    return " ".join(f"{int(h[i:i + 2], 16) / 255:.3f}" for i in (0, 2, 4)) + f" {alpha:g}"
+
+def fcpx_titles(lines, key_flags, st, media, fps, origin, lane):
+    """One Basic Title per caption line, in the style's font, colours and height; Resolve imports each as
+    an editable Text+ (animate it in the Inspector or the Fusion page). Returns (resources, clip elements)."""
+    from PIL import ImageFont
+    def font(kind):
+        family, face = ImageFont.truetype(str(Path(st.get("font_variable") or st[f"font_{kind}"]).expanduser()), 20).getname()
+        return family, face if not st.get("font_variable") else ("Black" if kind == "bold" else "Light")
+    size, shadow = round(st["size"] * min(media["width"], media["height"])), st["shadow"]
+    def text_style(kind, color):
+        family, face = font(kind)
+        return (f'<text-style font="{escape(family)}" fontFace="{escape(face)}" fontSize="{size}" fontColor="{fcpx_color(color)}" '
+                f'shadowColor="0 0 0 {shadow["alpha"]:g}" shadowOffset="{math.hypot(*shadow["offset"]):g} 315" '
+                f'shadowBlurRadius="{shadow["blur"]:g}" alignment="center"/>')
+    elements, k = [], 0
+    for i, line in enumerate(lines, 1):
+        words = line["text"].upper().split() if st["upper"] else line["text"].split()
+        keys, k = key_flags[k:k + len(words)], k + len(words)
+        start, end = round(line["start"] * fps), round(line["end"] * fps)
+        runs = "".join(f'<text-style ref="ts{i}{"k" if key else "n"}">{escape(word)}{" " if n < len(words) else ""}</text-style>'
+                       for n, (word, key) in enumerate(zip(words, keys), 1))
+        elements.append(
+            f'<title ref="r6" lane="{lane}" name="{escape(" ".join(words)[:60])}" offset="{rt(origin + start, fps)}" '
+            f'duration="{rt(max(1, end - start), fps)}"><text>{runs}</text>'
+            f'<text-style-def id="ts{i}n">{text_style("thin", st["color"])}</text-style-def>'
+            f'<text-style-def id="ts{i}k">{text_style("bold", st["bold_color"])}</text-style-def>'
+            f'<adjust-transform position="0 {(0.5 - st["y"]) * 100:.3f}"/></title>')
+    return [f'    <effect id="r6" name="Basic Title" uid="{TITLE_UID}"/>'], elements
+
+def write_fcpxml(name, src, media, clips, markers, path, overlay=None, zooms=None, cutout=None, titles=None):
     fps = media["fps"]
     zooms = zooms or [None] * len(clips)
     total = sum(c["out"] - c["in"] for c in clips)
@@ -435,6 +497,7 @@ def write_fcpxml(name, src, media, clips, markers, path, overlay=None, zooms=Non
     if cutout:                                       # speaker cut out over transparency, same rate as the cut
         x += [f'    <asset id="r5" name="{escape(cutout.stem)}" start="0s" duration="{rt(total, fps)}" hasVideo="1" hasAudio="0" format="r1">',
               f'      <media-rep kind="original-media" src="{escape(file_url(cutout))}"/>', "    </asset>"]
+    if titles: x += titles[0]
     x += ["  </resources>",
          f'  <library><event name="{escape(name)}"><project name="{escape(name)}">',
          f'    <sequence format="r1" duration="{rt(total, fps)}" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">',
@@ -452,6 +515,8 @@ def write_fcpxml(name, src, media, clips, markers, path, overlay=None, zooms=Non
             x.append(f'          <asset-clip name="{escape(cutout.stem)} [{i}]" ref="r5" lane="2" offset="{rt(c["in"], fps)}" '
                      f'start="{rt(rec, fps)}" duration="{rt(d, fps)}" format="r1">'
                      + fcpx_transform(zooms[i - 1], media) + "</asset-clip>")
+        if titles and i == 1:                        # editable text titles on the top lane
+            x += ["          " + t for t in titles[1]]
         for m in markers:
             if c["in"] <= m["frame"] < c["out"]:
                 x.append(f'          <marker start="{rt(m["frame"], fps)}" duration="{rt(1, fps)}" value="{escape(m["note"])}"/>')
@@ -610,16 +675,19 @@ def cmd_export(a):
     # files the editor opens go in a visible <Project>/Editable/ folder
     ed = Path(a.editable) if a.editable else (out.parent if out.name.lower() == "timeline" else out) / "Editable"
     make_visible_dir(ed)
+    cp = plan.get("captions") or {}
+    cap = import_captions() if cp else None
+    style = behind_style(plan, base, face_y) if cp else {}
+    dynamic = bool(cp) and cap.resolve_style(style).get("name") == "dynamic"
+    if dynamic and media["audio"]:                  # the dynamic captions read the voice: loudness and pitch per word
+        prosody(src, [words[k] for k in sorted({k for c in clips for k in range(c["w0"], c["w1"] + 1)})])
     tw = timeline_words(clips, words, fps)
     lines = caption_lines(tw, plan.get("caption_words", 5), plan.get("caption_chars", 28))
     link = Path(plan["link_path"]) if plan.get("link_path") else src   # media path on the editing computer
     overlay = overlay_link = cutout = cutout_link = None
     (out / f"{name}.words.json").write_text(json.dumps({"source": src.name, "fps": str(fps), "words": tw},
                                             ensure_ascii=False, indent=0), encoding="utf-8")
-    if plan.get("captions") and not a.no_captions:
-        cap = import_captions()
-        cp = plan["captions"]
-        style = behind_style(plan, base, face_y)
+    if cp and not a.no_captions:
         overlay = ed / f"{name}.captions.mov"
         ofps = fps / 2 if fps > 40 else fps          # 30 fps overlay on a 60 fps cut: half the file size
         cap.render(out / f"{name}.words.json", overlay, media["width"], media["height"], float(ofps),
@@ -631,7 +699,13 @@ def cmd_export(a):
             co = cp.get("cutout", {})
             vision.render_cutout(src, clips, fps, media, cutout, co, co.get("region"))
             cutout_link = (link.parent.parent / "Editable" / cutout.name) if plan.get("link_path") else cutout
-    write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link, zooms, cutout_link)
+    titles = None
+    if cp.get("titles"):                            # captions as editable Text+ titles, to animate by hand in Resolve
+        mod = cap.load_style(cap.resolve_style(style).get("name", "prompter"))
+        st = cap.style_settings(mod, cap.resolve_style(style), media["width"], media["height"])
+        titles = fcpx_titles(lines, cap.pick_bold(tw, cp.get("bold")), st, media, fps, clips[0]["in"],
+                             1 + bool(overlay_link) + bool(cutout_link))
+    write_fcpxml(name, link, media, clips, markers, ed / f"{name}.fcpxml", overlay_link, zooms, cutout_link, titles)
     write_xmeml(name, link, media, clips, markers, ed / f"{name}.premiere.xml", overlay_link, zooms, cutout_link)
     write_srt(lines, ed / f"{name}.srt")
     if chapters:                                   # YouTube chapter list, paste into the description
@@ -661,6 +735,11 @@ def cmd_export(a):
         rep += [f"| {i} | {'camera' if f['camera'] else 'screen / no face'} | "
                 f"{'%.0f%%' % (z['scale'] * 100) if z else '100%'} |" for i, (f, z) in enumerate(zip(info, zooms), 1)]
         if cutout: rep += ["", f"Behind-you captions: `{cutout.name}` on V3 over the captions on V2."]
+    if dynamic:                                     # which style each phrase got, to adjust thresholds or moods
+        mod, ctx = cap._prepare(tw, media["width"], media["height"], 30, style, cp.get("bold"))
+        rep += ["", "## Dynamic captions", "", "| Time | Mood | Phrase |", "|---|---|---|"]
+        rep += [f"| {start:.1f} | {mood} ({ctx.st['moods'][mood]}) | {text} |" for start, _, mood, text in mod.moods(ctx)]
+    if titles: rep += ["", f"Editable titles: {len(titles[1])} Text+ on the top video track (disable V2 to animate them by hand)."]
     rep += ["", "## Text on the timeline", "", " ".join(w["text"] for w in tw), ""]
     if removed:
         rep += ["## Pauses removed", ""] + [f"- {r['from']:.2f}-{r['to']:.2f} ({r['to'] - r['from']:.2f} s) after \"{r['after']}\""
@@ -723,6 +802,12 @@ def cmd_stills(a):
     plan, base, src, words, sents, media, clips, removed = load_plan(a)
     fps, W, H = media["fps"], media["width"], media["height"]
     info, zooms, face_y = look(plan, src, clips, media)
+    cp = plan.get("captions") or {}
+    cap = import_captions() if cp else None
+    style = behind_style(plan, base, face_y) if cp else {}
+    dynamic = bool(cp) and cap.resolve_style(style).get("name") == "dynamic"
+    if dynamic and media["audio"]:                  # the dynamic captions read the voice: loudness and pitch per word
+        prosody(src, [words[k] for k in sorted({k for c in clips for k in range(c["w0"], c["w1"] + 1)})])
     tw = timeline_words(clips, words, fps)
     starts, rec = [], 0
     for c in clips: starts.append(rec); rec += c["out"] - c["in"]

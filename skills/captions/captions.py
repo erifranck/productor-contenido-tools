@@ -179,12 +179,13 @@ class Ctx:
             self._sprites[key] = make_sprite(self.text(j), self.font(kind, size), hex_rgba(color), self.st, self.px)
         return self._sprites[key]
 
-    def word(self, canvas, j, cx, cy, color, scale=1.0, alpha=1.0, rotate=0.0, kind=None, size=None):
-        """Draw word j centred on (cx, cy)."""
+    def word(self, canvas, j, cx, cy, color, scale=1.0, alpha=1.0, rotate=0.0, kind=None, size=None, squash=0.0):
+        """Draw word j centred on (cx, cy). squash > 0 flattens it (wider, shorter), < 0 stretches it tall."""
         if alpha <= 0.01 or scale <= 0.01: return
         img, pad, bbox = self.sprite(j, color, kind, size)
-        if abs(scale - 1.0) > 0.01:
-            img = img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.BILINEAR)
+        scale_x, scale_y = scale * (1 + squash), scale * (1 - squash)
+        if abs(scale_x - 1.0) > 0.01 or abs(scale_y - 1.0) > 0.01:
+            img = img.resize((max(1, int(img.width * scale_x)), max(1, int(img.height * scale_y))), Image.BILINEAR)
         if abs(rotate) > 0.1:
             img = img.rotate(rotate, resample=Image.BICUBIC, expand=True)
         img = with_alpha(img, alpha)
@@ -192,10 +193,10 @@ class Ctx:
         x, y = int(cx - img.width / 2), int(cy - img.height / 2)
         canvas.alpha_composite(img, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
 
-    def row(self, idx, size=None, space=0.28, max_width=None):
+    def row(self, idx, size=None, space=0.28, max_width=None, kind=None):
         """Lay words out on one line: returns (centre-x offsets from the row centre, row scale)."""
         px = self.U * (size or self.st["size"])
-        widths = [self.measure(j, size=size) for j in idx]
+        widths = [self.measure(j, kind=kind, size=size) for j in idx]
         gap = px * space
         total = sum(widths) + gap * (len(idx) - 1)
         scale = min(1.0, self.W * (max_width or self.st["max_width"]) / total) if total else 1.0
@@ -306,12 +307,10 @@ def sample_words(text, wps=None):
         t += d + (0.35 if re.search(r"[.?!]$", w) else 0.05)
     return words, bold
 
-def _prepare(words_json, width, height, fps, style, bold):
-    style = resolve_style(style)
-    mod = load_style(style.get("name", "prompter"))
+def style_settings(mod, style, width, height):
+    """Knobs for one style module: base, its DEFAULTS, its LANDSCAPE on 16:9, then the plan's overrides."""
     st = {**BASE_STYLE, **getattr(mod, "DEFAULTS", {})}
-    if width > height:                             # horizontal (16:9): the style's LANDSCAPE overrides
-        st.update(getattr(mod, "LANDSCAPE", {}))
+    if width > height: st.update(getattr(mod, "LANDSCAPE", {}))
     st.update({k: v for k, v in style.items() if k != "landscape"})
     if width > height: st.update(style.get("landscape", {}))
     if not st.get("font_variable") and not (st.get("font_bold") and st.get("font_thin")):
@@ -319,12 +318,23 @@ def _prepare(words_json, width, height, fps, style, bold):
             st["font_bold"] = st.get("font_bold") or str(FONTS_DIR / "Inter-Black.otf")
             st["font_thin"] = st.get("font_thin") or str(FONTS_DIR / "Inter-Light.otf")
         else: raise CaptionsError("captions: set font_variable, or font_bold + font_thin, in the style")
+    return st
+
+def build_ctx(mod, words, bold_flags, width, height, fps, style):
+    """A ready Ctx for one style; `style` is the plan's raw overrides (kept on ctx.style for styles that nest others)."""
+    st = style_settings(mod, style, width, height)
+    if st["upper"]: words = [{**w, "text": w["text"].upper()} for w in words]
+    ctx = Ctx(words, bold_flags, width, height, fps, st)
+    ctx.style = style
+    if hasattr(mod, "setup"): mod.setup(ctx)
+    return ctx
+
+def _prepare(words_json, width, height, fps, style, bold):
+    style = resolve_style(style)
+    mod = load_style(style.get("name", "prompter"))
     words = words_json if isinstance(words_json, list) else \
         json.loads(Path(words_json).read_text(encoding="utf-8"))["words"]
-    if st["upper"]: words = [{**w, "text": w["text"].upper()} for w in words]
-    ctx = Ctx(words, pick_bold(words, bold), width, height, fps, st)
-    if hasattr(mod, "setup"): mod.setup(ctx)
-    return mod, ctx
+    return mod, build_ctx(mod, words, pick_bold(words, bold), width, height, fps, style)
 
 def render(words_json, out, width, height, fps, duration, style=None, bold=None):
     mod, ctx = _prepare(words_json, width, height, fps, style, bold)

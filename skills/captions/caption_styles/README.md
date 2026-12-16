@@ -8,6 +8,8 @@ No animation library is involved: [Pillow](https://pillow.readthedocs.io/) draws
 |---|---|
 | `prompter` | Teleprompter: lines scroll up, upcoming words dimmed, each word bounces in and lights up |
 | `explosive` | 1-2 words at a time, huge, all caps; elastic pop, shake and tilt; key words get their own beat |
+| `bounce` | 2-3 words per line; each drops in and bounces on the line like a ball, squashing when it lands |
+| `dynamic` | Picks one of the others per phrase from the voice (loudness, pitch) and the words (key words, `!`, `?`) |
 | `behind` | 1-2 huge words at head height, clean pop; with `"behind": true` the speaker cutout covers them |
 
 ## Write a new style
@@ -47,7 +49,7 @@ def draw(ctx, canvas, t):              # required: draw the frame at t seconds o
 
 | | |
 |---|---|
-| `ctx.words[j]` | `{"text", "start", "end"}` in seconds on the cut's timeline |
+| `ctx.words[j]` | `{"text", "start", "end"}` in seconds on the cut's timeline; with the dynamic style also `loud` (dB) and `pitch` (Hz) |
 | `ctx.bold[j]` | True if word j is a key word (the plan's `bold` list) |
 | `ctx.st` | the merged style dict: your `DEFAULTS` + the plan's overrides |
 | `ctx.W`, `ctx.H`, `ctx.fps`, `ctx.U`, `ctx.landscape` | frame size and rate; `U` is the short side (size unit), `landscape` is True for 16:9 |
@@ -55,8 +57,9 @@ def draw(ctx, canvas, t):              # required: draw the frame at t seconds o
 | `ctx.state` | a dict for anything you want to keep between frames |
 | `ctx.groups(max_words, max_chars, pause, break_on_bold, merge_lonely)` | words grouped into what shows together: `[{"idx": [j...], "start", "end"}]` |
 | `ctx.current(groups, t)` | index of the group on screen at t (or None) |
-| `ctx.row(idx, size, space)` | lay a group out on one line: x offsets from the centre and a fit-to-width scale |
-| `ctx.word(canvas, j, cx, cy, color, scale, alpha, rotate, kind, size)` | draw word j centred at (cx, cy); `kind` is `"bold"`/`"thin"` (default from `ctx.bold`), `size` overrides the font size |
+| `ctx.row(idx, size, space, max_width, kind)` | lay a group out on one line: x offsets from the centre and a fit-to-width scale |
+| `ctx.word(canvas, j, cx, cy, color, scale, alpha, rotate, kind, size, squash)` | draw word j centred at (cx, cy); `kind` is `"bold"`/`"thin"` (default from `ctx.bold`), `size` overrides the font size, `squash` > 0 flattens it (< 0 stretches) |
+| `ctx.style` | the plan's raw overrides, before merging (a style that nests others, like `dynamic`, passes them on with `build_ctx`) |
 | `ctx.measure(j, kind, size)` | word width in px |
 
 Easing helpers to import from `captions`: `ease_out`, `ease_in`, `ease_out_back` (overshoot), `ease_out_elastic` (wobble), `shake(t, px)` (decaying jitter), `clamp`.
